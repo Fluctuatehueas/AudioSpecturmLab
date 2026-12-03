@@ -20,6 +20,7 @@ dotnet --list-sdks
 在项目目录打开 PowerShell：
 
 ```powershell
+# 注意：本地目录名是 AudioSepctrumLab，GitHub 仓库名是 AudioSpecturmLab，拼写不同。
 cd "F:\c#\我的程序\WPF\AudioSepctrumLab"
 ```
 
