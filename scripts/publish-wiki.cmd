@@ -78,8 +78,9 @@ git -C "%SYNC%" config user.name "%GITNAME%"
 git -C "%SYNC%" config user.email "%GITEMAIL%"
 
 echo [3/5] Copy pages...
-copy /y "%ROOT%\wiki\*.md" "%SYNC%\" >nul
-if errorlevel 1 (
+rem robocopy handles Unicode filenames better than copy/xcopy.
+robocopy "%ROOT%\wiki" "%SYNC%" *.md /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+if errorlevel 8 (
     echo [ERROR] Copy failed.
     goto :fail
 )
