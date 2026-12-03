@@ -58,6 +58,16 @@ packages/
 project.lock.json
 project.fragment.lock.json
 
+# ---------- Python（Tests/ 下的验证脚本） ----------
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # ---------- 发布与打包产物 ----------
 artifacts/
 publish/
