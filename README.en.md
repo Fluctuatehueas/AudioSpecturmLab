@@ -14,6 +14,10 @@
 
 Audio Spectrum Lab is a Windows desktop demo that analyzes an audio file offline into spectrum and feature tracks, then presents the result through bar charts, data cards, and a "rhythm disc" preview.
 
+![Audio Spectrum Lab main window](docs/images/screenshot.png)
+
+<img src="docs/images/motion.gif" width="720" alt="Rhythm preview driven by spectrum bars">
+
 The repository contains two projects:
 
 - **`AudioWPFDemo`** — the WPF demo window. Drop in an audio file to play it, inspect spectrum bars, band statistics, and real-time telemetry, and preview scale / offset / rotation motion.
@@ -231,7 +235,6 @@ They verify formulas and preset values, not the C# implementation. Re-run them a
 - [ ] Streaming analysis for long audio
 - [ ] Built-in resampling and more window presets
 - [ ] More visualization layouts and export options
-- [ ] Add screenshots and a demo GIF
 
 ---
 

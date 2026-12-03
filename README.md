@@ -14,6 +14,10 @@
 
 Audio Spectrum Lab 是一个 Windows 桌面演示程序：把音频文件离线分析成频谱与特征轨道，再用直方图、数据卡片和“律动盘”把分析结果实时呈现出来。
 
+![Audio Spectrum Lab 主界面](docs/images/screenshot.png)
+
+<img src="docs/images/motion.gif" width="720" alt="律动预览：频谱柱与三轴运动">
+
 它由两部分组成：
 
 - **`AudioWPFDemo`**：WPF 演示窗体。拖入音频即可播放、查看频谱柱状图、频带统计、实时遥测，并预览缩放 / 位移 / 旋转三轴律动。
@@ -231,7 +235,6 @@ python3 WallPaperAudioProcessing/Tests/verify_transform.py
 - [ ] 长音频流式分析，降低内存占用
 - [ ] 内置重采样与更多窗函数预设
 - [ ] 更多可视化布局与导出选项
-- [ ] 补充界面截图与演示 GIF
 
 ---
 

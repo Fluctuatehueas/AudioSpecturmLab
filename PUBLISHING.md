@@ -295,26 +295,26 @@ gh release create v1.0.0 `
 
 ---
 
-## 4. 可选：添加界面截图
+## 4. 更新界面截图
 
-README 目前没有截图。建议补一张：
+README 中已引用 `docs/images/` 下的两张图：
 
-1. 运行程序，加载音频，等频谱出来。
-2. 用 `Win + Shift + S` 截取窗口。
-3. 保存为 `docs/images/screenshot.png`。
-4. 在 `README.md` 和 `README.en.md` 的“这是什么”下方加入：
+- `screenshot.png`：主窗口截图。
+- `motion.gif`：律动预览（1000px 宽、12 fps，约 4 MB，避免 README 加载过慢）。
 
-   ```markdown
-   ![Audio Spectrum Lab](docs/images/screenshot.png)
-   ```
+需要更新时，替换这两个文件后提交：
 
-5. 提交并推送：
+```bat
+git add docs/images
+git commit -m "docs: 更新界面截图"
+git push
+```
 
-   ```bat
-   git add docs/images/screenshot.png README.md README.en.md
-   git commit -m "docs: 添加界面截图"
-   git push
-   ```
+压缩 GIF 的命令（需要 ffmpeg）：
+
+```bat
+ffmpeg -y -i input.gif -vf "fps=12,scale=1000:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5" docs\images\motion.gif
+```
 
 ---
 
