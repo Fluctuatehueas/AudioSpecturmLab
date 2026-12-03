@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>WallPaperAudioProcessing</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- 骨架阶段允许 public 成员暂时没有 XML 注释，避免刷屏警告 -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 解码层：AudioFileReader 一行吃下 wav / mp3 / aiff，Windows 上再通过 Media Foundation 兜底其它格式 -->
+    <PackageReference Include="NAudio" Version="3.3.0" />
+    <!-- 变换层：只做 FFT。窗函数在 Core/Dsp/WindowFunctions 里自己实现，不用它的 -->
+    <PackageReference Include="FftSharp" Version="2.2.0" />
+  </ItemGroup>
+
+</Project>

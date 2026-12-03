@@ -1,0 +1,40 @@
+# 默认由 Git 自动识别文本文件，并在检出时按平台转换换行。
+* text=auto
+
+# 源码与文档统一按文本处理，便于 diff。
+*.cs        text diff=csharp
+*.xaml      text
+*.csproj    text
+*.slnx      text
+*.props     text
+*.targets   text
+*.json      text
+*.md        text
+*.yml       text
+*.yaml      text
+*.xml       text
+*.config    text
+
+# Windows 脚本保持 CRLF，Shell 脚本保持 LF。
+*.ps1       text eol=crlf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+*.sh        text eol=lf
+
+# 二进制资源不做换行转换。
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.bmp       binary
+*.ico       binary
+*.tif       binary
+*.tiff      binary
+*.zip       binary
+*.7z        binary
+*.exe       binary
+*.dll       binary
+*.pdb       binary
+*.wav       binary
+*.mp3       binary
+*.ogg       binary

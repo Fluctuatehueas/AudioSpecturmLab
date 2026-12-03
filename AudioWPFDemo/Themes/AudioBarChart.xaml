@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:AudioWPFDemo.Controls">
+
+    <!--
+        AudioBarChart 的默认外观。
+        想换风格只需要改这个文件里的画刷或 Style，不用碰控件代码。
+        控件内部用 DynamicResource 引用这些画刷，所以运行时替换资源字典也能立即生效。
+    -->
+
+    <LinearGradientBrush x:Key="AudioBarChart.Fill" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#2F6BFF" Offset="0" />
+        <GradientStop Color="#66A3FF" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="AudioBarChart.Track" Color="#E9F0FB" />
+    <SolidColorBrush x:Key="AudioBarChart.Peak" Color="#F59E0B" />
+    <SolidColorBrush x:Key="AudioBarChart.Grid" Color="#E6ECF6" />
+    <SolidColorBrush x:Key="AudioBarChart.Label" Color="#93A0B4" />
+    <SolidColorBrush x:Key="AudioBarChart.CenterPrimary" Color="#13233D" />
+    <SolidColorBrush x:Key="AudioBarChart.CenterSecondary" Color="#7C8AA0" />
+    <SolidColorBrush x:Key="AudioBarChart.RingCore" Color="#F8FAFF" />
+
+    <!--
+        用法：Style="{StaticResource AudioBarChartStyle}"
+        几何参数（间距、圆角、标签密度、圆环角度）都在这里，便于统一调整。
+    -->
+    <Style x:Key="AudioBarChartStyle" TargetType="{x:Type controls:AudioBarChart}">
+        <Setter Property="BarBrush" Value="{DynamicResource AudioBarChart.Fill}" />
+        <Setter Property="TrackBrush" Value="{DynamicResource AudioBarChart.Track}" />
+        <Setter Property="PeakBrush" Value="{DynamicResource AudioBarChart.Peak}" />
+        <Setter Property="GridBrush" Value="{DynamicResource AudioBarChart.Grid}" />
+        <Setter Property="LabelBrush" Value="{DynamicResource AudioBarChart.Label}" />
+        <Setter Property="CenterPrimaryBrush" Value="{DynamicResource AudioBarChart.CenterPrimary}" />
+        <Setter Property="CenterSecondaryBrush" Value="{DynamicResource AudioBarChart.CenterSecondary}" />
+        <Setter Property="RingCoreBrush" Value="{DynamicResource AudioBarChart.RingCore}" />
+
+        <Setter Property="BarGapRatio" Value="0.32" />
+        <Setter Property="BarCornerRadius" Value="4" />
+        <Setter Property="GridLineCount" Value="4" />
+        <Setter Property="LabelStride" Value="2" />
+
+        <Setter Property="ShowTrack" Value="True" />
+        <Setter Property="ShowGrid" Value="True" />
+        <Setter Property="ShowLabels" Value="True" />
+        <Setter Property="ShowPeakHold" Value="True" />
+        <Setter Property="PeakHoldSeconds" Value="0.55" />
+        <Setter Property="PeakFallSpeed" Value="0.8" />
+
+        <Setter Property="RingStartAngle" Value="135" />
+        <Setter Property="RingSweepAngle" Value="270" />
+        <Setter Property="RingInnerRatio" Value="0.46" />
+        <Setter Property="ShowCenterText" Value="True" />
+    </Style>
+
+</ResourceDictionary>

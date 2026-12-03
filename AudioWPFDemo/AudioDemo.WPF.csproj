@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+
+    <!-- 发布信息：生成的 exe 名为 AudioSpectrumLab.exe，文件属性里也能看到版本与仓库。 -->
+    <AssemblyName>AudioSpectrumLab</AssemblyName>
+    <RootNamespace>AudioWPFDemo</RootNamespace>
+    <Product>Audio Spectrum Lab</Product>
+    <Description>音频频谱分析与律动可视化演示程序</Description>
+    <Version>1.0.0</Version>
+    <Authors>Fluctuatehueas</Authors>
+    <Copyright>Copyright (c) 2026 Fluctuatehueas</Copyright>
+    <RepositoryUrl>https://github.com/Fluctuatehueas/AudioSpecturmLab</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Deepseek.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- OGG 解码：NAudio 和系统 MF 都不保证支持，用纯托管的 NVorbis 转成 WAV -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WallPaperAudioProcessing\WallPaperAudioProcessing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Deepseek.png" />
+  </ItemGroup>
+
+</Project>

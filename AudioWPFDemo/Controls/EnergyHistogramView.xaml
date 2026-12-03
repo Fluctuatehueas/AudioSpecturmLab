@@ -1,0 +1,23 @@
+<UserControl x:Class="AudioWPFDemo.Controls.EnergyHistogramView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AudioWPFDemo.Controls">
+
+    <!--
+        进度条上方的静态能量概览。
+        数据只在加载文件时算一次，这里只负责画和按进度分色。
+    -->
+    <Border Background="{DynamicResource PanelSubtleBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10"
+            Padding="6,6"
+            ToolTip="整首歌的能量分布 · 高亮部分是已播放进度">
+        <controls:EnergyHistogram
+            Values="{Binding Values, RelativeSource={RelativeSource AncestorType={x:Type controls:EnergyHistogramView}}}"
+            Progress="{Binding Progress, RelativeSource={RelativeSource AncestorType={x:Type controls:EnergyHistogramView}}}"
+            PlayedBrush="{DynamicResource EnergyHistogram.Played}"
+            UnplayedBrush="{DynamicResource EnergyHistogram.Unplayed}"
+            PlayheadBrush="{DynamicResource EnergyHistogram.Playhead}" />
+    </Border>
+</UserControl>

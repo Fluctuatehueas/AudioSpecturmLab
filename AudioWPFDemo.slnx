@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AudioWPFDemo/AudioDemo.WPF.csproj" />
+  <Project Path="WallPaperAudioProcessing/WallPaperAudioProcessing.csproj" />
+</Solution>

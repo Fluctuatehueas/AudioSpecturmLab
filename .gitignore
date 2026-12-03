@@ -1,0 +1,92 @@
+# ============================================================
+# Audio Spectrum Lab — Git 忽略规则
+# 原则：只提交源码、文档与资源；构建产物、IDE 状态、本机配置一律不提交。
+# ============================================================
+
+# ---------- .NET 构建产物 ----------
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+[Ll]og/
+[Ll]ogs/
+*.dll
+*.exe
+*.pdb
+*.mdb
+*.cache
+*.tlog
+
+# 注意：上面的 *.dll / *.exe 只针对项目目录里的生成物；
+# 仓库本身不存放二进制发布包。发布包请上传到 GitHub Releases。
+
+# ---------- Visual Studio ----------
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.DotSettings.user
+*.VC.db
+*.VC.VC.opendb
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# ---------- JetBrains Rider / VS Code ----------
+.idea/
+.vscode/
+*.sln.iml
+*.iml
+
+# ---------- 测试与覆盖率 ----------
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+*.trx
+
+# ---------- NuGet ----------
+*.nupkg
+*.snupkg
+packages/
+!packages/build/
+project.lock.json
+project.fragment.lock.json
+
+# ---------- 发布与打包产物 ----------
+artifacts/
+publish/
+releases/
+*.publish.xml
+*.pubxml.user
+*.zip
+*.7z
+*.rar
+*.msi
+
+# ---------- 本仓库使用的本地工具元数据 ----------
+# CommonHarness / 其他代理工具的项目状态，不属于项目源码。
+.commonharness/
+.claude/
+.cursor/
+.aider*
+
+# ---------- 操作系统与临时文件 ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*~
+*.swp
+*.swo
