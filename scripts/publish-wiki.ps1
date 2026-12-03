@@ -20,6 +20,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 原生命令的退出码由脚本显式判断，避免 PowerShell 7.3+ 直接把它当成终止错误。
+if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+    $PSNativeCommandUseErrorActionPreference = $false
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $wikiSource = Join-Path $root "wiki"
 
@@ -103,8 +108,8 @@ try {
     Push-Location $temp
     try {
         git add -A
-        git diff --cached --quiet
-        if ($LASTEXITCODE -eq 0) {
+        $changes = git diff --cached --name-only
+        if ([string]::IsNullOrWhiteSpace($changes)) {
             Write-Host "没有变化，无需提交。" -ForegroundColor Yellow
             return
         }

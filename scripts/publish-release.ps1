@@ -19,6 +19,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 原生命令的退出码由脚本显式判断，避免 PowerShell 7.3+ 直接把它当成终止错误。
+if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+    $PSNativeCommandUseErrorActionPreference = $false
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root "AudioWPFDemo\AudioDemo.WPF.csproj"
 
