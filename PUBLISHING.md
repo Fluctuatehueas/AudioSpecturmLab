@@ -10,16 +10,16 @@
 
 确认本机已安装：
 
-```powershell
+```bat
 git --version
 dotnet --list-sdks
 ```
 
 `dotnet --list-sdks` 应包含 `10.0.x`。打包 exe 需要 .NET 10 SDK。
 
-在项目目录打开 PowerShell：
+在项目目录打开命令提示符（cmd）：
 
-```powershell
+```bat
 # 注意：本地目录名是 AudioSepctrumLab，GitHub 仓库名是 AudioSpecturmLab，拼写不同。
 cd "F:\c#\我的程序\WPF\AudioSepctrumLab"
 ```
@@ -30,7 +30,7 @@ cd "F:\c#\我的程序\WPF\AudioSepctrumLab"
 
 ### 1.1 检查远端
 
-```powershell
+```bat
 git remote -v
 ```
 
@@ -43,7 +43,7 @@ origin  https://github.com/Fluctuatehueas/AudioSpecturmLab.git (push)
 
 如果没有，添加：
 
-```powershell
+```bat
 git remote add origin https://github.com/Fluctuatehueas/AudioSpecturmLab.git
 ```
 
@@ -51,7 +51,7 @@ git remote add origin https://github.com/Fluctuatehueas/AudioSpecturmLab.git
 
 如果 GitHub 上的仓库是**空的**（创建时没有勾选 README / .gitignore / license）：
 
-```powershell
+```bat
 git push -u origin main
 ```
 
@@ -59,7 +59,7 @@ git push -u origin main
 
 **方案 A（推荐，保留两边内容）**
 
-```powershell
+```bat
 git fetch origin
 git merge origin/main --allow-unrelated-histories
 # 如果 README.md 冲突，保留本地版本后：
@@ -70,7 +70,7 @@ git push -u origin main
 
 **方案 B（仓库是全新的，远端只有自动生成的 README）**
 
-```powershell
+```bat
 git push -u origin main --force
 ```
 
@@ -90,7 +90,7 @@ Windows 上通常由 Git Credential Manager 弹出浏览器登录，登录后自
 
 如果使用 SSH：
 
-```powershell
+```bat
 git remote set-url origin git@github.com:Fluctuatehueas/AudioSpecturmLab.git
 ssh -T git@github.com
 git push -u origin main
@@ -98,8 +98,8 @@ git push -u origin main
 
 主仓库和 Wiki 都准备好后，也可以用一个脚本完成推送（前提是 Wiki 已初始化，见第 2 节）：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\push-to-github.ps1
+```bat
+scripts\push-to-github.cmd
 ```
 
 ### 1.4 确认推送成功
@@ -112,7 +112,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\push-to-github.ps1
 
 如果误提交了构建产物，先修正 `.gitignore`，再：
 
-```powershell
+```bat
 git rm -r --cached AudioWPFDemo/bin AudioWPFDemo/obj
 git rm -r --cached WallPaperAudioProcessing/bin WallPaperAudioProcessing/obj
 git rm -r --cached .vs
@@ -143,8 +143,8 @@ https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git
 
 本仓库的 `wiki/` 目录是 Wiki 的源文件。运行：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-wiki.ps1
+```bat
+scripts\publish-wiki.cmd
 ```
 
 脚本会：
@@ -157,13 +157,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\publish-wiki.ps1
 
 ### 2.3 手动同步
 
-```powershell
+```bat
 git clone https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git ..\AudioSpecturmLab.wiki
-Copy-Item .\wiki\*.md ..\AudioSpecturmLab.wiki\ -Force
-cd ..\AudioSpecturmLab.wiki
+copy /Y .\wiki\*.md ..\AudioSpecturmLab.wiki\
+cd /d ..\AudioSpecturmLab.wiki
 git add .
 git commit -m "docs: update wiki"
-git push
+git push origin HEAD
 ```
 
 之后打开 <https://github.com/Fluctuatehueas/AudioSpecturmLab/wiki> 检查：
@@ -179,7 +179,7 @@ git push
 
 先单独测试 Wiki 仓库是否真的存在：
 
-```powershell
+```bat
 git ls-remote https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git
 ```
 
@@ -189,7 +189,7 @@ git ls-remote https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git
 | --- | --- | --- |
 | `Repository not found` / `404` | Wiki 还没有第一页，仓库不存在 | 回到 2.1，在 Wiki 标签页创建 `Home` 页并保存 |
 | 提示输入用户名 / 密码，或 `Authentication failed` | 命令行 Git 没有凭据 | 先手动 `git push` 一次主仓库触发登录；或配置 PAT |
-| 能列出 `refs/heads/...` | Wiki 仓库正常 | 直接运行 `publish-wiki.ps1`，它现在会打印具体失败步骤 |
+| 能列出 `refs/heads/...` | Wiki 仓库正常 | 直接运行 `publish-wiki.cmd`，它会打印具体失败步骤 |
 
 如果脚本仍然失败，把它的完整输出发出来；脚本会先探测 Wiki 地址，再克隆、复制、提交、推送，能定位到具体哪一步。
 
@@ -199,8 +199,8 @@ git ls-remote https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git
 
 ### 3.1 一键打包
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1 -Version 1.0.0
+```bat
+scripts\publish-release.cmd 1.0.0
 ```
 
 产物在 `artifacts/release/`：
@@ -216,39 +216,38 @@ SHA256SUMS.txt
 
 ### 3.2 手动打包
 
-```powershell
-# 自包含单文件
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true `
-  -p:Version=1.0.0 `
+```bat
+rem 自包含单文件
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained true ^
+  -p:PublishSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true ^
+  -p:EnableCompressionInSingleFile=true ^
+  -p:Version=1.0.0 ^
   -o artifacts/win-x64-self-contained
 
-# 依赖运行时
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained false `
-  -p:PublishSingleFile=true `
-  -p:Version=1.0.0 `
+rem 依赖运行时
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained false ^
+  -p:PublishSingleFile=true ^
+  -p:Version=1.0.0 ^
   -o artifacts/win-x64-framework-dependent
 ```
 
-压缩：
+压缩（Windows 10/11 自带 `tar`）：
 
-```powershell
-Compress-Archive -Path .\artifacts\win-x64-self-contained\* `
-  -DestinationPath .\artifacts\release\AudioSpectrumLab-v1.0.0-win-x64-self-contained.zip -Force
+```bat
+if not exist artifacts\release mkdir artifacts\release
 
-Compress-Archive -Path .\artifacts\win-x64-framework-dependent\* `
-  -DestinationPath .\artifacts\release\AudioSpectrumLab-v1.0.0-win-x64-framework-dependent.zip -Force
+tar -a -c -f artifacts\release\AudioSpectrumLab-v1.0.0-win-x64-self-contained.zip -C artifacts\win-x64-self-contained .
+tar -a -c -f artifacts\release\AudioSpectrumLab-v1.0.0-win-x64-framework-dependent.zip -C artifacts\win-x64-framework-dependent .
 ```
 
 > **不要**对 WPF 使用 `PublishTrimmed=true`。裁剪会破坏 XAML 与反射，运行时会崩溃。
 
 ### 3.3 打 tag 并推送
 
-```powershell
+```bat
 git add .
 git commit -m "release: v1.0.0"
 git tag v1.0.0
@@ -272,7 +271,7 @@ git push origin v1.0.0
 
 ### 3.5 用 GitHub CLI（可选）
 
-```powershell
+```bat
 gh release create v1.0.0 `
   .\artifacts\release\*.zip `
   .\artifacts\release\SHA256SUMS.txt `
@@ -288,8 +287,8 @@ gh release create v1.0.0 `
 2. 解压，双击 `AudioSpectrumLab.exe`。
 3. 用 `SHA256SUMS.txt` 校验：
 
-   ```powershell
-   Get-FileHash .\AudioSpectrumLab-v1.0.0-win-x64-self-contained.zip -Algorithm SHA256
+   ```bat
+   certutil -hashfile AudioSpectrumLab-v1.0.0-win-x64-self-contained.zip SHA256
    ```
 
 4. 换一台没有装 .NET 10 的 Windows 机器测试自包含版。
@@ -311,7 +310,7 @@ README 目前没有截图。建议补一张：
 
 5. 提交并推送：
 
-   ```powershell
+   ```bat
    git add docs/images/screenshot.png README.md README.en.md
    git commit -m "docs: 添加界面截图"
    git push
@@ -321,23 +320,23 @@ README 目前没有截图。建议补一张：
 
 ## 5. 日常更新流程
 
-```powershell
-# 1. 改代码 / 文档
+```bat
+rem 1. 改代码 / 文档
 git status
 git add .
 git commit -m "feat: ..."
 
-# 2. 推送
+rem 2. 推送
 git push
 
-# 3. 如果改了 wiki/：
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-wiki.ps1
+rem 3. 如果改了 wiki\：
+scripts\publish-wiki.cmd
 
-# 4. 发新版本：
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1 -Version 1.1.0
+rem 4. 发新版本：
+scripts\publish-release.cmd 1.1.0
 git tag v1.1.0
 git push origin main --tags
-# 然后在 GitHub 创建 Release、上传 zip
+rem 然后在 GitHub 创建 Release、上传 zip
 ```
 
 ---

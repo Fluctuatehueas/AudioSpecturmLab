@@ -110,28 +110,28 @@ dotnet run --project AudioWPFDemo/AudioDemo.WPF.csproj -c Release
 
 ## 构建与发布
 
-```powershell
-# 调试构建
+```bat
+rem 调试构建
 dotnet build AudioWPFDemo.slnx -c Debug
 
-# 发布：自包含单文件（推荐给最终用户）
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
+rem 发布：自包含单文件（推荐给最终用户）
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained true ^
+  -p:PublishSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true ^
   -o artifacts/win-x64-self-contained
 
-# 发布：依赖 .NET 运行时（体积小）
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained false `
-  -p:PublishSingleFile=true `
+rem 发布：依赖 .NET 运行时（体积小）
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained false ^
+  -p:PublishSingleFile=true ^
   -o artifacts/win-x64-framework-dependent
 ```
 
 也可以直接运行打包脚本，一次生成两个 zip 与校验和：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1 -Version 1.0.0
+```bat
+scripts\publish-release.cmd 1.0.0
 ```
 
 生成的文件位于 `artifacts/release/`。如何上传到 GitHub Release、如何发布 Wiki，见 [PUBLISHING.md](PUBLISHING.md)。

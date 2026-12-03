@@ -110,28 +110,28 @@ Supported formats:
 
 ## Build and publish
 
-```bash
-# Debug build
+```bat
+rem Debug build
 dotnet build AudioWPFDemo.slnx -c Debug
 
-# Self-contained single file (recommended for end users)
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
+rem Self-contained single file (recommended for end users)
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained true ^
+  -p:PublishSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true ^
   -o artifacts/win-x64-self-contained
 
-# Framework-dependent, single file (small)
-dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 `
-  --self-contained false `
-  -p:PublishSingleFile=true `
+rem Framework-dependent, single file (small)
+dotnet publish AudioWPFDemo/AudioDemo.WPF.csproj -c Release -r win-x64 ^
+  --self-contained false ^
+  -p:PublishSingleFile=true ^
   -o artifacts/win-x64-framework-dependent
 ```
 
 Or run the packaging script to produce both zips and checksums:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1 -Version 1.0.0
+```bat
+scripts\publish-release.cmd 1.0.0
 ```
 
 Outputs land in `artifacts/release/`. See [PUBLISHING.md](PUBLISHING.md) for pushing the repository, publishing the Wiki, and uploading release assets.
