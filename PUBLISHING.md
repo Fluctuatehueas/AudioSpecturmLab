@@ -96,6 +96,12 @@ ssh -T git@github.com
 git push -u origin main
 ```
 
+主仓库和 Wiki 都准备好后，也可以用一个脚本完成推送（前提是 Wiki 已初始化，见第 2 节）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\push-to-github.ps1
+```
+
 ### 1.4 确认推送成功
 
 打开 <https://github.com/Fluctuatehueas/AudioSpecturmLab>，应能看到：
