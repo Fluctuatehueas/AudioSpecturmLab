@@ -175,6 +175,24 @@ git push
 
 > 注意：`wiki/` 是源文件，修改后必须再跑一次同步脚本，网页才会更新。
 
+### 2.4 Wiki 同步失败时
+
+先单独测试 Wiki 仓库是否真的存在：
+
+```powershell
+git ls-remote https://github.com/Fluctuatehueas/AudioSpecturmLab.wiki.git
+```
+
+按结果处理：
+
+| 输出 | 原因 | 处理 |
+| --- | --- | --- |
+| `Repository not found` / `404` | Wiki 还没有第一页，仓库不存在 | 回到 2.1，在 Wiki 标签页创建 `Home` 页并保存 |
+| 提示输入用户名 / 密码，或 `Authentication failed` | 命令行 Git 没有凭据 | 先手动 `git push` 一次主仓库触发登录；或配置 PAT |
+| 能列出 `refs/heads/...` | Wiki 仓库正常 | 直接运行 `publish-wiki.ps1`，它现在会打印具体失败步骤 |
+
+如果脚本仍然失败，把它的完整输出发出来；脚本会先探测 Wiki 地址，再克隆、复制、提交、推送，能定位到具体哪一步。
+
 ---
 
 ## 3. 打包并发布 exe
