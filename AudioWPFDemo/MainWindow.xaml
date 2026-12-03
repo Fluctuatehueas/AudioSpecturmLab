@@ -15,6 +15,7 @@
         AllowDrop="True"
         DragOver="Window_DragOver"
         Drop="Window_Drop"
+        Icon="/Spectrum.ico"
         Closing="Window_Closing">
 
     <Window.Resources>

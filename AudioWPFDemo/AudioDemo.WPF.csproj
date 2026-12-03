@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <None Remove="Deepseek.png" />
+    <None Remove="Spectrum.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,6 +35,7 @@
 
   <ItemGroup>
     <Resource Include="Deepseek.png" />
+    <Resource Include="Spectrum.ico" />
   </ItemGroup>
 
 </Project>
