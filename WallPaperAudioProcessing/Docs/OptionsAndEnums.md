@@ -114,7 +114,7 @@ bin:  1-5      6-42        43-170      （24k / 窗长 512）
 数量: 5 个     37 个       128 个
 ```
 
-相机三个自由度，一个轴一个带，不多不少。这是唯一推荐的律动配置。
+三轴映射共三个自由度，一个轴一个带，不多不少。这是推荐的律动配置。
 
 ### `SixBand`
 
@@ -192,7 +192,7 @@ double[] edges = BandPresets.MakeLogarithmicEdges(lowHertz: 60, highHertz: 8000,
 ## 八、三套现成配置
 
 ```csharp
-// ① 律动用（相机三轴）：24 kHz 素材
+// ① 律动用（三轴映射）：24 kHz 素材
 var a = SpectrumAnalysisOptions.ForWindow(FftWindowSize.Size512);
 // 窗长 512、帧移 256、帧率 93.75 Hz、三带、低频带 5 bin
 
@@ -211,7 +211,7 @@ var c = SpectrumAnalysisOptions.ForWindow(FftWindowSize.Size1024);
 
 ① 和 ③ 的分析质量完全相同，差别只在算力。这就是为什么一直建议降采样到 24 kHz。
 
-② 的帧率只有 23.44 Hz，**画柱够用、驱动相机不够** —— 所以可视化和律动应该是两套参数。
+② 的帧率只有 23.44 Hz，**画柱够用、驱动连续运动不够** —— 所以可视化和律动应该是两套参数。
 
 ---
 

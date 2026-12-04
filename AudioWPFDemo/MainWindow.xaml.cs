@@ -22,7 +22,7 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
 
-        // 进度条：按下时暂停视觉时钟对滑块的写入，松开后一次性定位。
+        // 进度条：按下时暂停播放位置对滑块的写入，松开后一次性定位。
         // LostMouseCapture 是兜底：Alt+Tab 等情况下可能收不到 MouseUp。
         PositionSlider.PreviewMouseLeftButtonDown += OnSeekStart;
         PositionSlider.PreviewMouseLeftButtonUp += OnSeekEnd;
@@ -71,7 +71,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (radio.Tag is string tag && Enum.TryParse<RhythmAxis>(tag, ignoreCase: true, out RhythmAxis axis))
+        if (radio.Tag is string tag && Enum.TryParse<RhythmPreviewAxis>(tag, ignoreCase: true, out RhythmPreviewAxis axis))
         {
             _vm.RhythmViewModel.Axis = axis;
         }

@@ -83,7 +83,7 @@
 ```csharp
 using var processor = new AudioProcessor();
 
-// 相机律动用三带（默认参数）
+// 三轴律动用三带（默认参数）
 var bundle = processor.CreateBundle(path);
 
 var mapper = processor.CreateTransformMapper(bundle.Features);
@@ -159,7 +159,7 @@ var mapper = processor.CreateTransformMapper(
 
 `AxisMapping.ForScale` 里 `Min = 1.0f` 不是随手填的。
 
-壁纸铺满屏幕时，缩放如果小于 1，边缘会露出背景色——视觉上是一闪一闪的黑边。所以这个轴只能放大、不能缩小。
+画面铺满视口时，缩放如果小于 1，边缘会露出背景色——视觉上是一闪一闪的黑边。所以这个轴只能放大、不能缩小。
 
 验证脚本里有一条专门检查这个：遍历 1001 个输入值，确认缩放永远 ≥ 1.0。
 
@@ -241,7 +241,7 @@ smoothstep 在边界和满值处斜率都接近 0（实测 0.0033），是 C1 �
 | | `AudioBarData` | `TransformMapper` |
 | --- | --- | --- |
 | 输出 | 每帧的柱子高度（整行） | 每帧的变换参数（4 个标量） |
-| 用途 | 画频谱柱状图 | 驱动相机 / 画面 |
+| 用途 | 画频谱柱状图 | 驱动画面 / 视觉对象 |
 | 采样 | 整行插值 | 只取需要的 4 个带 |
 | 有状态吗 | 无 | 无 |
 
@@ -249,7 +249,7 @@ smoothstep 在边界和满值处斜率都接近 0（实测 0.0033），是 C1 �
 
 ---
 
-## 七、⚠ 不要拿画柱的轨道去驱动相机
+## 七、⚠ 不要拿画柱的轨道去驱动三轴
 
 这是最容易犯的错，而且**不会报错**：
 
@@ -258,7 +258,7 @@ smoothstep 在边界和满值处斜率都接近 0（实测 0.0033），是 C1 �
 var barsBundle = processor.CreateBundle(path, barsOptions);
 var mapper = processor.CreateTransformMapper(barsBundle.Features);
 
-// ✅ 对：相机律动单独用三带分析一次
+// ✅ 对：三轴律动单独用三带分析一次
 var motionBundle = processor.CreateBundle(path);
 var mapper = processor.CreateTransformMapper(motionBundle.Features);
 ```
@@ -276,7 +276,7 @@ var mapper = processor.CreateTransformMapper(motionBundle.Features);
 ```text
   ⚠ 轨道有 16 带，但所有轴都只用到第 2 带以内的索引。
     多带情况下这几条带通常落在同一频段，三个轴会同步运动。
-    相机律动建议单独用三带分析，或改用 TransformMappingOptions.ForBandCount。
+    三轴律动建议单独用三带分析，或改用 TransformMappingOptions.ForBandCount。
 ```
 
 判据是「频带数 ≥ 8 且所有启用轴的索引都压在最低三分之一」。八带是经验分界——六带时 0/1/2 已经跨了低中高，不算问题。

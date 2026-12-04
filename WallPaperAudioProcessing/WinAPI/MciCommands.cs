@@ -11,7 +11,7 @@ namespace WallPaperAudioProcessing.WinAPI;
 /// </para>
 ///
 /// <para>
-/// 状态：与 <see cref="WinMm"/> 一致，本阶段尚未接入调用路径。
+/// 状态：默认播放器 <c>MciAudioPlayback</c> 使用本类。
 /// 这里是纯字符串拼接，<b>不做任何 IO</b>，所以随便调用都不会有副作用。
 /// 真正发命令仍然要经过 <see cref="WinMm.SendString"/> 并检查返回码。
 /// </para>
@@ -34,8 +34,14 @@ internal static class MciCommands
     /// </summary>
     /// <param name="filePath">音频文件的完整路径。</param>
     /// <param name="alias">设备别名，建议用不带空格和引号的短标识，例如 <c>wp_track</c>。</param>
-    public static string Open(string filePath, string alias)
-        => $"open \"{filePath}\" type mpegvideo alias {alias}";
+    /// <param name="deviceType">
+    /// 可选的 MCI 设备类型，例如 <c>waveaudio</c> / <c>mpegvideo</c>。
+    /// 传 null 时让 MCI 按扩展名自动选择；WAV 建议显式传 <c>waveaudio</c>。
+    /// </param>
+    public static string Open(string filePath, string alias, string? deviceType = null)
+        => deviceType is null
+            ? $"open \"{filePath}\" alias {alias}"
+            : $"open \"{filePath}\" type {deviceType} alias {alias}";
 
     /// <summary>
     /// 开始播放。不加 <c>wait</c> 参数即为异步返回，适合在 UI 线程调用 ——
@@ -61,6 +67,14 @@ internal static class MciCommands
     /// <summary>停止播放并把位置归零。注意与 <see cref="Pause"/> 的区别。</summary>
     /// <param name="alias">设备别名。</param>
     public static string Stop(string alias) => $"stop {alias}";
+
+    /// <summary>
+    /// 跳转到指定位置，不改变播放/暂停状态。
+    /// 位置单位是毫秒，与 <see cref="QueryPositionMilliseconds"/> 一致。
+    /// </summary>
+    /// <param name="alias">设备别名。</param>
+    /// <param name="milliseconds">目标位置（毫秒）。</param>
+    public static string Seek(string alias, long milliseconds) => $"seek {alias} to {milliseconds}";
 
     /// <summary>关闭并释放设备别名。打开过的别名必须显式关闭，否则资源会一直挂着。</summary>
     /// <param name="alias">设备别名。</param>

@@ -19,6 +19,11 @@ namespace WallPaperAudioProcessing.Core;
 /// </para>
 ///
 /// <para>
+/// 另一个 partial 文件（<c>AudioProcessCore.Playback.cs</c>）持有「当前音频」
+/// 的律动会话、播放后端与播放位置；这部分状态仍由本类的生命周期统一关闭。
+/// </para>
+///
+/// <para>
 /// 线程约定：
 /// 单例 + 线程安全惰性构造，<see cref="Instance"/> 多线程安全。
 /// <see cref="Initialize"/> 与 <see cref="Shutdown"/> 之间有互斥锁保护，可以重复调用。
@@ -28,9 +33,11 @@ namespace WallPaperAudioProcessing.Core;
 /// <para>
 /// 调用方：Engine 层的门面类内部持有 <see cref="Instance"/>；
 /// 壁纸业务代码不应该直接碰这个类，那是内部实现细节。
+/// 例外是 <c>AudioProcessCore.AxisConfiguration.cs</c> 里的静态配置函数 ——
+/// 它们是纯工厂，用来快捷修改 <c>AxisMapping</c> 的可调参数，可以直接调用。
 /// </para>
 /// </summary>
-public sealed class AudioProcessCore : IDisposable
+public sealed partial class AudioProcessCore : IDisposable
 {
     private static readonly Lazy<AudioProcessCore> LazyInstance =
         new(() => new AudioProcessCore(), LazyThreadSafetyMode.ExecutionAndPublication);
@@ -323,6 +330,11 @@ public sealed class AudioProcessCore : IDisposable
             _initialized = false;
             _disposed = true;
         }
+
+        // 关停播放器、清空当前会话，并把律动代理的目标置空。
+        // 放在生命周期锁外面：播放后端的 Stop/Dispose 可能阻塞，
+        // 不该让其它线程的 IsInitialized 一直等。
+        ShutdownPlaybackCore();
     }
 
     /// <summary>等价于 <see cref="Shutdown"/>，方便用 using 语法。</summary>

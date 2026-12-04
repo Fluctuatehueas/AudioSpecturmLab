@@ -6,7 +6,7 @@ using WallPaperAudioProcessing.Model.Records;
 namespace AudioWPFDemo.ViewModels
 {
     /// <summary>律动盘上可以单选的三个轴。</summary>
-    public enum RhythmAxis
+    public enum RhythmPreviewAxis
     {
         /// <summary>缩放，由低频驱动。</summary>
         Scale,
@@ -36,7 +36,7 @@ namespace AudioWPFDemo.ViewModels
 
         /// <summary>当前在律动盘上演示的轴。</summary>
         [ObservableProperty]
-        private RhythmAxis _axis = RhythmAxis.Scale;
+        private RhythmPreviewAxis _axis = RhythmPreviewAxis.Scale;
 
         /// <summary>
         /// 律动盘上显示的图像。默认是项目里的 Deepseek.png，
@@ -58,25 +58,25 @@ namespace AudioWPFDemo.ViewModels
         public double Rotation => _transform.RotationDegrees;
 
         /// <summary>椭圆横向缩放（只有选中「缩放」时才变化）。</summary>
-        public double RhythmScaleX => Axis == RhythmAxis.Scale ? _transform.Scale : 1d;
+        public double RhythmScaleX => Axis == RhythmPreviewAxis.Scale ? _transform.Scale : 1d;
 
         /// <summary>椭圆纵向缩放（只有选中「缩放」时才变化）。</summary>
-        public double RhythmScaleY => Axis == RhythmAxis.Scale ? _transform.Scale : 1d;
+        public double RhythmScaleY => Axis == RhythmPreviewAxis.Scale ? _transform.Scale : 1d;
 
         /// <summary>椭圆水平位移，单位像素（只有选中「位移」时才变化）。</summary>
-        public double RhythmOffsetX => Axis == RhythmAxis.Offset ? _transform.OffsetX * PreviewExtentPixels : 0d;
+        public double RhythmOffsetX => Axis == RhythmPreviewAxis.Offset ? _transform.OffsetX * PreviewExtentPixels : 0d;
 
         /// <summary>椭圆垂直位移，单位像素（只有选中「位移」时才变化）。</summary>
-        public double RhythmOffsetY => Axis == RhythmAxis.Offset ? _transform.OffsetY * PreviewExtentPixels : 0d;
+        public double RhythmOffsetY => Axis == RhythmPreviewAxis.Offset ? _transform.OffsetY * PreviewExtentPixels : 0d;
 
         /// <summary>椭圆旋转角度（只有选中「旋转」时才变化）。</summary>
-        public double RhythmRotation => Axis == RhythmAxis.Rotation ? _transform.RotationDegrees : 0d;
+        public double RhythmRotation => Axis == RhythmPreviewAxis.Rotation ? _transform.RotationDegrees : 0d;
 
         /// <summary>当前轴的一行读数，卡片右上角显示。</summary>
         public string ValueText => Axis switch
         {
-            RhythmAxis.Scale => $"× {Scale:0.000}",
-            RhythmAxis.Offset => $"{OffsetX * 100:+0.0;-0.0;0.0}% / {OffsetY * 100:+0.0;-0.0;0.0}%",
+            RhythmPreviewAxis.Scale => $"× {Scale:0.000}",
+            RhythmPreviewAxis.Offset => $"{OffsetX * 100:+0.0;-0.0;0.0}% / {OffsetY * 100:+0.0;-0.0;0.0}%",
             _ => $"{Rotation:+0.0;-0.0;0.0}°",
         };
 
@@ -87,7 +87,7 @@ namespace AudioWPFDemo.ViewModels
             NotifyPreview(all: false);
         }
 
-        partial void OnAxisChanged(RhythmAxis value) => NotifyPreview(all: true);
+        partial void OnAxisChanged(RhythmPreviewAxis value) => NotifyPreview(all: true);
 
         /// <summary>
         /// 广播预览值。每帧只通知当前轴（其余是常量，不用刷）；
@@ -96,19 +96,19 @@ namespace AudioWPFDemo.ViewModels
         /// <param name="all">是否通知全部三个轴。</param>
         private void NotifyPreview(bool all)
         {
-            if (all || Axis == RhythmAxis.Scale)
+            if (all || Axis == RhythmPreviewAxis.Scale)
             {
                 OnPropertyChanged(nameof(RhythmScaleX));
                 OnPropertyChanged(nameof(RhythmScaleY));
             }
 
-            if (all || Axis == RhythmAxis.Offset)
+            if (all || Axis == RhythmPreviewAxis.Offset)
             {
                 OnPropertyChanged(nameof(RhythmOffsetX));
                 OnPropertyChanged(nameof(RhythmOffsetY));
             }
 
-            if (all || Axis == RhythmAxis.Rotation)
+            if (all || Axis == RhythmPreviewAxis.Rotation)
             {
                 OnPropertyChanged(nameof(RhythmRotation));
             }

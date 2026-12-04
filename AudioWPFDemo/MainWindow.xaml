@@ -15,7 +15,6 @@
         AllowDrop="True"
         DragOver="Window_DragOver"
         Drop="Window_Drop"
-        Icon="/Spectrum.ico"
         Closing="Window_Closing">
 
     <Window.Resources>
@@ -341,7 +340,7 @@
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                 <StackPanel>
-                    <!-- 律动盘：库的 TransformMapper 三轴驱动，一次预览一个轴 -->
+                    <!-- 律动盘：库的 RhythmSession 三轴驱动，一次预览一个轴 -->
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                         <StackPanel>
                             <Grid>

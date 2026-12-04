@@ -2,20 +2,19 @@ using AudioWPFDemo.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
-using NAudio.Codecs;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WallPaperAudioProcessing.Core.Dsp;
 using WallPaperAudioProcessing.Engine;
 using WallPaperAudioProcessing.Model;
 using WallPaperAudioProcessing.Model.Analysis;
 using WallPaperAudioProcessing.Model.Options;
 using WallPaperAudioProcessing.Model.Records;
 using WallPaperAudioProcessing.Model.Track;
+using WallPaperAudioProcessing.Playback;
+using WallPaperAudioProcessing.Rhythm;
 using WallPaperAudioProcessing.Utils;
 
 namespace AudioWPFDemo.ViewModels;
@@ -24,10 +23,15 @@ namespace AudioWPFDemo.ViewModels;
 /// 演示主视图模型。
 ///
 /// <para>
-/// 播放采用「自有时钟 + MediaPlayer 只负责出声」的方案：
-/// 用 <see cref="Stopwatch"/> 驱动 60 fps 的视觉刷新，MediaPlayer 的声音作为参考时钟
-/// 每隔约半秒校正一次。这样即使系统缺少解码器（<see cref="MediaPlayer.MediaFailed"/>），
-/// 频谱可视化依然能完整走完，不会卡死。
+/// 播放与律动都交给 <see cref="AudioProcessor"/>：本类只负责加载/分析数据、
+/// 每帧调用一次 <c>Update()</c>、刷新柱状图。律动通过
+/// <c>RhythmSource.Frame</c> 一次性订阅，换歌不需要重新挂事件。
+/// </para>
+///
+/// <para>
+/// 演示注入了一个 <see cref="MediaPlayerAudioPlayback"/> 作为播放后端，
+/// 用来保留音量控制和系统解码器支持；类库默认的 MCI 后端只需要
+/// <c>new AudioProcessor()</c>，用户层不必实现任何播放逻辑。
 /// </para>
 ///
 /// <para>
@@ -37,55 +41,46 @@ namespace AudioWPFDemo.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    private readonly AudioProcessor _processor = new();
-    private readonly MediaPlayer _player = new();
+    private readonly MediaPlayerAudioPlayback _playback;
+    private readonly AudioProcessor _processor;
     private readonly DispatcherTimer _timer;
-    private readonly Stopwatch _clock = new();
 
-    public RhythmViewModel RhythmViewModel { get; set; }
+    public RhythmViewModel RhythmViewModel { get; }
 
-    private AudioAnalysis? _analysis;
     private AudioAnalysisBundle? _bundle;
     private string? _currentPath;
     private float[] _frameBuffer = Array.Empty<float>();
-
-    // 律动单独一条分析轨：3 带、窗长 512，三个轴各用一套包络。
-    private TransformMapper? _scaleMapper;
-    private TransformMapper? _offsetMapper;
-    private TransformMapper? _rotationMapper;
-    private readonly List<IRhythmable> _rhythmTargets = new();
+    private bool _playbackFailed;
 
     private BandPreset _bandPreset = BandPreset.SixteenBand;
     private double[]? _customBandEdges;
     private bool _syncingBandCount;
     private FftWindowSize _windowSize = FftWindowSize.Size2048;
     private EnvelopeOptions _envelopeOptions = EnvelopeOptions.ForScale;
-    //private SpectrumAnalysisOptions _spectrumAnalysisOptions = new SpectrumAnalysisOptions()
-    //{
-    //    Bands = BandPreset.SixteenBand // 16 频带
-    //};
-    private double _anchorSeconds;
-    private bool _mediaOpened;
-    private bool _mediaFailed;
     private bool _disposed;
-    private int _syncCounter;
     private long _tickCounter;
 
     public MainViewModel()
     {
+        _playback = new MediaPlayerAudioPlayback();
+        _processor = new AudioProcessor(_playback);
+
+        _playback.Volume = Volume;
+        _playback.MediaFailed += OnPlaybackMediaFailed;
+
         _timer = new DispatcherTimer(DispatcherPriority.Render)
         {
-            Interval = TimeSpan.FromMilliseconds(16),
+            Interval = TimeSpan.FromMilliseconds(8),
         };
         _timer.Tick += OnTick;
 
-        _player.Volume = Volume;
-        _player.MediaOpened += OnMediaOpened;
-        _player.MediaEnded += OnMediaEnded;
-        _player.MediaFailed += OnMediaFailed;
+        // 律动只订阅一次：Core 换歌时只替换代理目标，这里不需要重新订阅。
+        _processor.RhythmSource.Frame += OnRhythmFrame;
+        _processor.PlaybackStateChanged += OnPlaybackStateChanged;
+        _processor.PositionChanged += OnPositionChanged;
+        _processor.PlaybackEnded += OnPlaybackEnded;
 
         RhythmViewModel = new RhythmViewModel();
-        _rhythmTargets.Add(RhythmViewModel);
     }
 
     #region 状态属性
@@ -248,7 +243,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>每个频带一行的实时统计。</summary>
     public ObservableCollection<BandStatRow> BandRows { get; } = new();
 
-    /// <summary>用户是否正在拖动进度条。拖动期间视觉时钟不覆盖滑块位置。</summary>
+    /// <summary>用户是否正在拖动进度条。拖动期间播放位置不覆盖滑块。</summary>
     public bool IsUserSeeking { get; set; }
 
     public bool CanInteract => !IsBusy && !IsConverting;
@@ -287,7 +282,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnVolumeChanged(double value)
     {
-        _player.Volume = Math.Clamp(value, 0, 1);
+        _playback.Volume = Math.Clamp(value, 0, 1);
     }
     partial void OnBandCountChanged(int value)
     {
@@ -445,18 +440,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         StopPlaybackInternal();
-        _player.Close();
+        _processor.Close();
 
-        _analysis = null;
         _bundle = null;
         _currentPath = null;
-        _mediaOpened = false;
-        _mediaFailed = false;
+        _playbackFailed = false;
         _tickCounter = 0;
         _frameBuffer = Array.Empty<float>();
-        _scaleMapper = null;
-        _offsetMapper = null;
-        _rotationMapper = null;
 
         HasAudio = false;
         ChartValues = Array.Empty<float>();
@@ -534,7 +524,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PositionSeconds = 0;
         PositionText = FormatTime(0);
         RefreshFrame(0, force: true);
-        PushRhythm(0);
         StatusText = "已停止";
     }
 
@@ -567,38 +556,46 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             string fullPath = Path.GetFullPath(path);
             SpectrumAnalysisOptions spectrumOptions = BuildSpectrumOptions();
             EnvelopeOptions envelopeOptions = _envelopeOptions;
+            SpectrumAnalysisOptions motionOptions = CreateMotionOptions();
 
             var result = await Task.Run(() =>
             {
                 AudioAnalysis analysis = _processor.Analyze(fullPath);
-                AudioAnalysisBundle bundle = _processor.CreateBundle(
+
+                // 可视化和律动共用同一份解码样本，只做两套参数不同的 FFT。
+                AudioAnalysisBundle visual = _processor.CreateBundle(
                     analysis.Clip,
                     fullPath,
                     spectrumOptions,
                     envelopeOptions);
-                var rhythm = BuildRhythmMappers(analysis.Clip, fullPath);
-                return (analysis, bundle, rhythm);
+
+                AudioAnalysisBundle motion = _processor.CreateBundle(
+                    analysis.Clip,
+                    fullPath,
+                    motionOptions,
+                    EnvelopeOptions.ForScale);
+
+                return (visual, motion);
             });
 
-            // 分析成功后才动播放器，失败时保留旧状态。
-            StopPlaybackInternal();
-            _player.Close();
+            // 会话切换很轻（只建三个映射器），回到 UI 线程做即可。
+            // 成功后 Core 才停旧播放、换代理目标；失败会保留旧会话。
+            _processor.Open(result.motion);
 
-            _analysis = result.analysis;
-            _bundle = result.bundle;
-            (_scaleMapper, _offsetMapper, _rotationMapper) = result.rhythm;
+            _bundle = result.visual;
             _currentPath = fullPath;
-            _mediaOpened = false;
-            _mediaFailed = false;
+            _playbackFailed = false;
             _tickCounter = 0;
 
+            _timer.Stop();
+            IsPlaying = false;
             ApplyAnalysis(resetPosition: true);
-            OpenPlayer(fullPath);
+
+            // 让新会话在 0 秒处先产出一帧，律动盘不会停留在上一首歌的姿势。
+            _processor.Update();
 
             HasAudio = true;
-            StatusText = _mediaFailed
-                ? "已加载 · 解码器不可用，仅显示可视化"
-                : "已加载 · 点击播放开始律动";
+            StatusText = "已加载 · 点击播放开始律动";
         }
         catch (Exception ex)
         {
@@ -703,7 +700,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task RebuildBundleAsync(SpectrumAnalysisOptions?  specOP = null)
     {
-        if (_analysis is null || _currentPath is null)
+        if (_bundle is null || _currentPath is null)
         {
             return;
         }
@@ -720,7 +717,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            AudioClip clip = _analysis.Clip;
+            AudioClip clip = _bundle.Clip;
             string path = _currentPath;
             // 在 UI 线程上把参数定下来，避免后台线程读到半更新的字段。
             SpectrumAnalysisOptions spectrumOptions = specOP ?? BuildSpectrumOptions();
@@ -768,78 +765,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 律动分析单独一条轨道：3 带、窗长 512，帧率约 47 Hz，跟手。
+    /// 律动分析专用参数：3 带、窗长 512，帧率约 47 Hz。
     ///
     /// <para>
-    /// 三个轴各用一套包络：缩放 30/250 ms、位移 90/500 ms、旋转 250/800 ms，
-    /// 所以观感上不会齐步走。三次 <c>WithEnvelope</c> 复用同一份频谱，不重复做 FFT。
-    /// ⚠ 不要拿画柱的 16 带轨道来做律动 —— 0/1/2 全是低频，三个轴会一起抽。
+    /// 不要和画柱的 16 带 / 2048 混用：律动包只负责驱动三轴，
+    /// 三套包络由 <see cref="RhythmSession.Create"/> 在内部重建。
     /// </para>
     /// </summary>
-    private (TransformMapper Scale, TransformMapper Offset, TransformMapper Rotation)
-        BuildRhythmMappers(AudioClip clip, string path)
+    private static SpectrumAnalysisOptions CreateMotionOptions() => new()
     {
-        AudioAnalysisBundle motion = _processor.CreateBundle(
-            clip,
-            path,
-            new SpectrumAnalysisOptions
-            {
-                WindowSizePreset = FftWindowSize.Size512,
-                Overlap = OverlapRatio.Half,
-                Bands = BandPreset.ThreeBand,
-                WindowFunction = WindowType.Hann,
-            });
-
-        var scaleOnly = new TransformMappingOptions
-        {
-            OffsetX = AxisMapping.Disabled(),
-            OffsetY = AxisMapping.Disabled(),
-            Rotation = AxisMapping.Disabled(),
-        };
-
-        var offsetOnly = new TransformMappingOptions
-        {
-            Scale = AxisMapping.Disabled(neutral: 1f),
-            OffsetY = AxisMapping.Disabled(),
-            Rotation = AxisMapping.Disabled(),
-        };
-
-        var rotationOnly = new TransformMappingOptions
-        {
-            Scale = AxisMapping.Disabled(neutral: 1f),
-            OffsetX = AxisMapping.Disabled(),
-            OffsetY = AxisMapping.Disabled(),
-        };
-
-        return (
-            motion.WithEnvelope(EnvelopeOptions.ForScale).CreateTransformMapper(scaleOnly),
-            motion.WithEnvelope(EnvelopeOptions.ForOffset).CreateTransformMapper(offsetOnly),
-            motion.WithEnvelope(EnvelopeOptions.ForRotation).CreateTransformMapper(rotationOnly));
-    }
-
-    /// <summary>按播放时刻算三轴变换并广播给所有律动实例。</summary>
-    private void PushRhythm(double seconds)
-    {
-        if (_scaleMapper is null || _offsetMapper is null || _rotationMapper is null)
-        {
-            return;
-        }
-
-        VisualTransform scale = _scaleMapper.Map(seconds);
-        VisualTransform offset = _offsetMapper.Map(seconds);
-        VisualTransform rotation = _rotationMapper.Map(seconds);
-
-        var transform = new VisualTransform(
-            scale.Scale,
-            offset.OffsetX,
-            offset.OffsetY,
-            rotation.RotationDegrees);
-
-        for (int i = 0; i < _rhythmTargets.Count; i++)
-        {
-            _rhythmTargets[i].OnRhythm(transform);
-        }
-    }
+        WindowSizePreset = FftWindowSize.Size512,
+        Overlap = OverlapRatio.Half,
+        Bands = BandPreset.ThreeBand,
+        WindowFunction = WindowType.Hann,
+    };
 
     /// <summary>
     /// 把整首歌按时间聚合成固定数量的能量柱，作为进度条上方的静态概览。
@@ -951,30 +890,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _frameBuffer = new float[bars.BandCount];
         EnergyValues = BuildEnergyHistogram(bars);
 
-        double target = resetPosition ? 0 : Math.Clamp(PositionSeconds, 0, DurationSeconds);
+        double target = resetPosition
+            ? 0
+            : Math.Clamp(_processor.PositionSeconds, 0, DurationSeconds);
+
         PositionSeconds = target;
         PositionText = FormatTime(target);
         RefreshFrame(target, force: true);
-        PushRhythm(target);
     }
 
     #endregion
 
     #region 播放控制
-
-    private void OpenPlayer(string path)
-    {
-        try
-        {
-            _player.Open(new Uri(path, UriKind.Absolute));
-            _player.Volume = Math.Clamp(Volume, 0, 1);
-        }
-        catch (Exception)
-        {
-            _mediaFailed = true;
-            StatusText = "音频解码不可用 · 仅显示可视化";
-        }
-    }
 
     private void StartPlayback()
     {
@@ -983,34 +910,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (PositionSeconds >= DurationSeconds - 0.02)
+        _playbackFailed = false;
+
+        try
         {
-            SeekTo(0);
+            _processor.Play();
+            IsPlaying = true;
+            _timer.Start();
+            StatusText = "播放中 · 频谱随音频实时刷新";
         }
-
-        _anchorSeconds = PositionSeconds;
-        _clock.Restart();
-        IsPlaying = true;
-        StatusText = _mediaFailed ? "播放中 · 无音频输出（解码不可用）" : "播放中 · 频谱随音频实时刷新";
-
-        if (!_mediaFailed)
+        catch (Exception ex)
         {
-            try
-            {
-                if (_mediaOpened)
-                {
-                    _player.Position = TimeSpan.FromSeconds(_anchorSeconds);
-                }
-
-                _player.Play();
-            }
-            catch (Exception)
-            {
-                _mediaFailed = true;
-            }
+            IsPlaying = false;
+            _timer.Stop();
+            StatusText = "播放失败：" + ex.Message;
         }
-
-        _timer.Start();
     }
 
     private void PausePlayback()
@@ -1020,35 +934,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        IsPlaying = false;
-        _timer.Stop();
-
         try
         {
-            _player.Pause();
+            _processor.Pause();
         }
         catch (Exception)
         {
-            // 播放器不可用时忽略，视觉时钟本来就在自己走。
+            // 状态已经由类库接管；暂停失败不阻塞界面。
         }
 
+        IsPlaying = false;
+        _timer.Stop();
+        RefreshFrame(_processor.PositionSeconds, force: true);
         StatusText = "已暂停";
     }
 
     private void StopPlaybackInternal()
     {
-        IsPlaying = false;
         _timer.Stop();
-        _clock.Reset();
-        _anchorSeconds = 0;
+        IsPlaying = false;
 
         try
         {
-            _player.Stop();
+            _processor.Stop();
         }
         catch (Exception)
         {
-            // 忽略：播放器可能尚未打开。
+            // 忽略：播放后端可能尚未打开。
         }
     }
 
@@ -1065,118 +977,113 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         double clamped = Math.Clamp(seconds, 0, DurationSeconds);
 
+        try
+        {
+            _processor.Seek(clamped);
+        }
+        catch (Exception ex)
+        {
+            StatusText = "定位失败：" + ex.Message;
+            return;
+        }
+
         PositionSeconds = clamped;
         PositionText = FormatTime(clamped);
-        _anchorSeconds = clamped;
-
-        if (IsPlaying)
-        {
-            _clock.Restart();
-        }
-
-        if (_mediaOpened && !_mediaFailed)
-        {
-            try
-            {
-                _player.Position = TimeSpan.FromSeconds(clamped);
-            }
-            catch (Exception)
-            {
-                // 忽略定位失败，视觉位置已经更新。
-            }
-        }
-
         RefreshFrame(clamped, force: true);
-        PushRhythm(clamped);
     }
 
-    private void FinishPlayback()
+    private void OnTick(object? sender, EventArgs e)
     {
-        IsPlaying = false;
-        _timer.Stop();
-        _clock.Reset();
+        if (_bundle is null)
+        {
+            return;
+        }
 
         try
         {
-            _player.Stop();
+            _processor.Update();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // 忽略。
+            _timer.Stop();
+            IsPlaying = false;
+            StatusText = "播放更新失败：" + ex.Message;
+            return;
+        }
+
+        if (IsUserSeeking || _playbackFailed)
+        {
+            return;
+        }
+
+        double position = _processor.PositionSeconds;
+        PositionSeconds = position;
+        PositionText = FormatTime(position);
+        RefreshFrame(position);
+    }
+
+    private void OnRhythmFrame(object? sender, RhythmFrameEventArgs e)
+    {
+        RhythmViewModel.OnRhythm(e.Transform);
+    }
+
+    private void OnPlaybackStateChanged(object? sender, PlaybackStateChangedEventArgs e)
+    {
+        IsPlaying = e.State == AudioPlaybackState.Playing;
+
+        if (!IsPlaying)
+        {
+            _timer.Stop();
+        }
+    }
+
+    private void OnPositionChanged(object? sender, PlaybackPositionEventArgs e)
+    {
+        if (IsUserSeeking || _playbackFailed)
+        {
+            return;
+        }
+
+        PositionSeconds = e.PositionSeconds;
+        PositionText = FormatTime(e.PositionSeconds);
+    }
+
+    private void OnPlaybackEnded(object? sender, EventArgs e)
+    {
+        _timer.Stop();
+        IsPlaying = false;
+
+        if (_playbackFailed)
+        {
+            StatusText = "音频播放失败 · 可视化仍可用";
+            return;
         }
 
         PositionSeconds = DurationSeconds;
         PositionText = FormatTime(DurationSeconds);
         RefreshFrame(DurationSeconds, force: true);
-        PushRhythm(DurationSeconds);
         StatusText = "播放结束 · 可重新播放或选择新文件";
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    private void OnPlaybackMediaFailed(object? sender, ExceptionEventArgs e)
     {
-        if (!IsPlaying || _bundle is null)
+        _playbackFailed = true;
+        _timer.Stop();
+        IsPlaying = false;
+
+        try
         {
-            return;
+            _processor.Stop();
+        }
+        catch (Exception)
+        {
+            // 后端已经失败，停止失败不必再抛给界面。
         }
 
-        double current = _anchorSeconds + _clock.Elapsed.TotalSeconds;
-
-        // 约每半秒把视觉时钟向媒体时钟校正一次，修正解码器启动延迟等漂移。
-        if (_mediaOpened && !_mediaFailed && ++_syncCounter >= 30)
-        {
-            _syncCounter = 0;
-
-            double media = _player.Position.TotalSeconds;
-
-            if (media >= 0 && Math.Abs(media - current) > 0.35)
-            {
-                _anchorSeconds = media;
-                _clock.Restart();
-                current = media;
-            }
-        }
-
-        if (DurationSeconds > 0 && current >= DurationSeconds)
-        {
-            FinishPlayback();
-            return;
-        }
-
-        if (!IsUserSeeking)
-        {
-            PositionSeconds = Math.Max(0, current);
-            PositionText = FormatTime(PositionSeconds);
-        }
-
-        RefreshFrame(current);
-        PushRhythm(current);
-    }
-
-    private void OnMediaOpened(object? sender, EventArgs e)
-    {
-        _mediaOpened = true;
-    }
-
-    private void OnMediaEnded(object? sender, EventArgs e)
-    {
-        if (IsPlaying)
-        {
-            FinishPlayback();
-        }
-    }
-
-    private void OnMediaFailed(object? sender, ExceptionEventArgs e)
-    {
-        _mediaFailed = true;
-
-        if (IsPlaying)
-        {
-            StatusText = "音频解码不可用 · 仅显示可视化";
-        }
-        else if (HasAudio)
-        {
-            StatusText = "音频解码失败 · 可视化仍可用";
-        }
+        PositionSeconds = 0;
+        PositionText = FormatTime(0);
+        RefreshFrame(0, force: true);
+        StatusText = "音频播放失败：" + e.ErrorException.Message + " · 可视化仍可用";
     }
 
     #endregion
@@ -1334,12 +1241,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _timer.Stop();
         _timer.Tick -= OnTick;
 
-        _player.MediaOpened -= OnMediaOpened;
-        _player.MediaEnded -= OnMediaEnded;
-        _player.MediaFailed -= OnMediaFailed;
-        _player.Close();
+        _playback.MediaFailed -= OnPlaybackMediaFailed;
 
-        // 共享引擎的关闭与释放交给宿主生命周期，这里只关一次。
+        _processor.RhythmSource.Frame -= OnRhythmFrame;
+        _processor.PlaybackStateChanged -= OnPlaybackStateChanged;
+        _processor.PositionChanged -= OnPositionChanged;
+        _processor.PlaybackEnded -= OnPlaybackEnded;
+
+        // 共享引擎的关闭与释放交给宿主生命周期；Core 会一并释放注入的播放后端。
         _processor.Dispose();
     }
 }

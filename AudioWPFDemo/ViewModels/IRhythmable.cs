@@ -6,7 +6,7 @@ namespace AudioWPFDemo.ViewModels
     /// 可以律动的接口类。
     ///
     /// <para>
-    /// 实现它，就能在播放循环里收到类库 <c>TransformMapper</c> 算好的三轴变换
+    /// 实现它，就能在播放循环里收到类库律动会话算好的三轴变换
     /// （缩放 / 位移 / 旋转），自己决定哪些属性跟着动。
     /// </para>
     /// </summary>

@@ -1,8 +1,8 @@
 # WallPaperAudioProcessing
 
-壁纸音频分析类库。把音频文件离线分析成可按时间采样的特征轨道，供壁纸/相机做律动，也可直接驱动频谱柱状图。
+通用音频分析类库。把音频文件离线分析成可按时间采样的特征轨道，供任意视觉系统做律动，也可直接驱动频谱柱状图。
 
-当前阶段：**解码 → 频谱分析 → 包络平滑 → 分位数归一化 → 数据包（含直方图绑定视图）→ 三轴映射**，整条链路已通。
+当前阶段：**解码 → 频谱分析 → 包络平滑 → 分位数归一化 → 数据包 → 三轴映射 → 播放控制 → 律动事件**，整条链路已通，并有 WPF 演示（`AudioWPFDemo`）。
 
 ## 目录职责
 
@@ -12,7 +12,7 @@
 | `Core/Dsp/` | DSP 原子组件，各自可独立验证 | `FrameSplitter`、`WindowFunctions`、`FftProcessor`、`BandMapper`、`EnvelopeFollower`、`Normalizer` |
 | `Engine/` | 给使用者调用的门面与输出格式化 | `AudioProcessor`、`AudioConsoleReporter` |
 | `Model/` | 不可变的数据结构，全库共用 | `AudioAnalysisBundle`、`AudioBarData`、`BarSummary`、`SpectrumTrack`、`FeatureTrack`、各 Options |
-| `WinAPI/` | P/Invoke 定义与命令字符串构造（本阶段预留，未接入调用路径） | `WinMm`、`Kernel32`、`MciCommands` |
+| `WinAPI/` | P/Invoke 与 MCI 命令字符串构造；默认播放后端会用到 | `WinMm`、`Kernel32`、`MciCommands` |
 | `Docs/` | 学习资料：术语、公式、参数选择、调参手册 | 见下表 |
 | `Tests/` | 公式验证脚本（Python + numpy，用于独立对拍，不参与编译） | `verify_*.py` |
 
@@ -20,7 +20,9 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [Docs/index.html](Docs/index.html) | 可视化总览：结构、路线、参数与 API 速查（浏览器直接打开） |
 | [Docs/README.md](Docs/README.md) | 索引、建议阅读顺序、常见坑汇总 |
+| [Docs/UsageGuide.md](Docs/UsageGuide.md) | 使用说明书：所有场景的代码写法（含播放与律动） |
 | [Docs/Glossary.md](Docs/Glossary.md) | 术语表，按处理链路组织 |
 | [Docs/Metrics.md](Docs/Metrics.md) | 指标公式，含适用条件与失效情况 |
 | [Docs/FramingAndWindows.md](Docs/FramingAndWindows.md) | 参数选择与调参顺序 |
@@ -29,7 +31,7 @@
 | [Docs/WpfIntegration.md](Docs/WpfIntegration.md) | 接入 WPF：数据绑定、渲染循环、画频谱柱 |
 | [Docs/TransformMapping.md](Docs/TransformMapping.md) | 三轴映射：特征值 → 缩放/位移/旋转 |
 
-依赖方向：`Engine → Core → Model`。`WinAPI` 目前无人依赖。
+依赖方向：`Engine → Core → Model`，`Core → Rhythm`，`Playback → WinAPI`。
 `Model` 不依赖任何上层，也不依赖 NAudio —— 只有 `Core` 认识第三方库。
 
 ## 用法
@@ -158,7 +160,7 @@ scale.CopyBandSeries(bandIndex: 0, series);
 三轴映射（特征值 → 画面运动）：
 
 ```csharp
-// 相机律动用三带（默认参数），别拿画柱的十六带轨道
+// 三轴律动用三带（默认参数），别拿画柱的十六带轨道
 var bundle = processor.CreateBundle(path);
 
 var mapper = processor.CreateTransformMapper(bundle.Features);
@@ -171,7 +173,7 @@ VisualTransform t = mapper.Map(playbackSeconds);
 
 缩放用单极性（只能放大，`Min = 1.0` 防止露边），位移用导数（有方向，静息自动回中）。
 
-⚠ 相机律动别复用画柱的十六带轨道 —— 默认索引 0/1/2 在十六带下全是低频，三个轴会同步抽搐。
+⚠ 三轴律动别复用画柱的十六带轨道 —— 默认索引 0/1/2 在十六带下全是低频，三个轴会同步抽搐。
 这不会报错，只会让观感变差；`PrintTransformInfo` 会提示出来。
 
 详见 [Docs/TransformMapping.md](Docs/TransformMapping.md)。
@@ -192,7 +194,7 @@ VisualTransform t = mapper.Map(playbackSeconds);
 - 频谱结果也全量驻留内存：三分钟、24 kHz、窗长 512 约 35 MB。特征轨道三份数据共约 175 KB。
 - **不内置重采样**。48 kHz 素材请先降到 24 kHz 再分析（整数倍抽取，无插值误差），或者用 `FftWindowSize.Size1024`。
 - 只支持 Windows 上的完整格式列表；wav / mp3 / aiff 有平台无关实现，其余靠 Media Foundation。
-- `WinAPI/` 里的 MCI 与高精度计时尚未接入，是为「播放进度对齐」预留的。
+- 默认播放后端使用 `WinAPI/` 的 MCI（仅 Windows，位置精度约几十毫秒）；需要更高精度或跨平台时实现 `IAudioPlayback` 注入。
 
 ## 验证
 
@@ -223,4 +225,5 @@ python3 Tests/verify_transform.py  # 三轴映射：软死区、单极性、导�
 3. ~~非对称平滑包络（attack/release）、整轨分位数归一化~~ ✅
 4. ~~按播放时间插值采样（`AudioBarData.GetInterpolatedFrame`）~~ ✅
 5. ~~三轴映射（缩放 / 位移 / 旋转）~~ ✅
-6. 位移与旋转的合成顺序、振荡器模式（持续摆动）、WPF 渲染侧的实际接线
+6. ~~播放控制与律动事件、WPF 渲染侧的实际接线~~ ✅（见 `AudioWPFDemo`）
+7. 位移与旋转的合成顺序、振荡器模式（持续摆动）

@@ -570,7 +570,7 @@ public static class AudioConsoleReporter
             writer.WriteLine();
             writer.WriteLine($"  ⚠ 轨道有 {bandCount} 带，但所有轴都只用到第 {highest} 带以内的索引。");
             writer.WriteLine("    多带情况下这几条带通常落在同一频段，三个轴会同步运动。");
-            writer.WriteLine("    相机律动建议单独用三带分析，或改用 TransformMappingOptions.ForBandCount。");
+            writer.WriteLine("    三轴律动建议单独用三带分析，或改用 TransformMappingOptions.ForBandCount。");
         }
     }
 

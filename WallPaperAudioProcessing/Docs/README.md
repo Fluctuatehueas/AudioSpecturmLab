@@ -4,6 +4,8 @@
 
 | 文档 | 回答什么问题 | 什么时候看 |
 | --- | --- | --- |
+| [index.html](index.html) | 可视化总览：结构、路线、参数与 API 速查 | 想先建立整体印象时 |
+| [UsageGuide.md](UsageGuide.md) | 这个场景的代码怎么写 | 动手写功能时先看 |
 | [Glossary.md](Glossary.md) | 这个词是什么意思 | 看到陌生术语时查 |
 | [Metrics.md](Metrics.md) | 这个指标怎么算 | 要动手实现某个特征时看 |
 | [FramingAndWindows.md](FramingAndWindows.md) | 参数该填多少 | 开始写代码前看一遍 |
@@ -16,7 +18,7 @@
 
 ## 建议阅读顺序
 
-如果你只想尽快让相机动起来，按这个顺序：
+如果你只想尽快让画面跟着音乐动起来，按这个顺序：
 
 ```mermaid
 flowchart LR

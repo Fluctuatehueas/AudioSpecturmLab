@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WallPaperAudioProcessing · 通用音频分析类库</title>
+<meta name="description" content="WallPaperAudioProcessing：把音频文件离线分析成可按时间采样的特征轨道，供任意视觉系统驱动缩放、位移、旋转与频谱柱状图。" />
+<style>
+  /* ---------- tokens ---------- */
+  :root {
+    --paper: #f2eee4;
+    --paper-2: #e9e3d4;
+    --paper-3: #ded6c4;
+    --ink: #15160f;
+    --ink-soft: #55564c;
+    --ink-faint: #7d7e72;
+    --line: #d2c9b7;
+    --line-strong: #b9ae98;
+    --signal: #e4502a;
+    --signal-deep: #b83a1b;
+    --signal-wash: #f8ded3;
+    --mint: #0c7467;
+    --mint-wash: #d8e9e3;
+    --code-bg: #16170f;
+    --code-bg-2: #1f2117;
+    --code-fg: #e9e6d9;
+    --code-muted: #9a9b8b;
+    --shadow: 0 1px 0 rgba(21, 22, 15, .05), 0 18px 44px -28px rgba(21, 22, 15, .45);
+    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+    --font-body: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, "Courier New", monospace;
+    --max: 1240px;
+    --rail: 248px;
+    --radius: 3px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 92px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.7;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      linear-gradient(90deg, rgba(21,22,15,.028) 1px, transparent 1px),
+      linear-gradient(rgba(21,22,15,.018) 1px, transparent 1px);
+    background-size: 96px 96px, 96px 96px;
+    background-position: center top;
+  }
+
+  ::selection { background: var(--signal); color: #fff; }
+
+  a { color: var(--signal-deep); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: var(--signal); }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -.015em;
+    line-height: 1.14;
+    margin: 0;
+  }
+
+  p { margin: 0 0 1em; }
+  p:last-child { margin-bottom: 0; }
+
+  code, kbd, pre, .mono { font-family: var(--font-mono); }
+
+  .skip-link {
+    position: fixed;
+    left: 16px;
+    top: -60px;
+    z-index: 100;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    transition: top .18s ease;
+  }
+  .skip-link:focus { top: 12px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid var(--line);
+    background: rgba(242, 238, 228, .88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .topbar-inner {
+    max-width: var(--max);
+    margin: 0 auto;
+    padding: 0 28px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ink);
+    text-decoration: none;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    border-radius: 50%;
+    position: relative;
+    overflow: hidden;
+  }
+  .brand-mark::before,
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    width: 2px;
+    background: var(--signal);
+    border-radius: 2px;
+  }
+  .brand-mark::before { height: 55%; left: 10px; }
+  .brand-mark::after { height: 30%; right: 10px; }
+
+  .brand-name {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    letter-spacing: .04em;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topnav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topnav::-webkit-scrollbar { display: none; }
+
+  .topnav a {
+    color: var(--ink-soft);
+    text-decoration: none;
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    white-space: nowrap;
+    transition: color .16s ease, background .16s ease;
+  }
+  .topnav a:hover { color: var(--ink); background: rgba(21,22,15,.055); }
+
+  .topbar-ver {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    border: 1px solid var(--line-strong);
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .menu-btn {
+    display: none;
+    margin-left: auto;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    border-radius: var(--radius);
+    padding: 7px 11px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* ---------- shell ---------- */
+  .shell {
+    max-width: var(--max);
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    gap: 56px;
+    align-items: start;
+    padding: 56px 0 120px;
+  }
+
+  .rail {
+    position: sticky;
+    top: 92px;
+    align-self: start;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
+  }
+
+  .rail-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 12px 12px;
+  }
+
+  .rail ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .rail li { margin: 0; }
+
+  .rail a {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 12px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--ink-soft);
+    text-decoration: none;
+    font-size: 13.5px;
+    line-height: 1.35;
+    transition: color .16s ease, border-color .16s ease, background .16s ease;
+  }
+  .rail a:hover { color: var(--ink); background: rgba(21,22,15,.04); }
+  .rail a.is-active { color: var(--ink); border-left-color: var(--signal); background: rgba(228,80,42,.06); }
+  .rail a .n { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); letter-spacing: .04em; }
+
+  .rail-note {
+    margin: 22px 12px 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.28);
+    border-radius: var(--radius);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .rail-note strong { color: var(--ink); }
+
+  main { min-width: 0; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    gap: 40px;
+    align-items: center;
+    padding-bottom: 56px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 22px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 26px;
+    height: 1px;
+    background: var(--signal);
+  }
+
+  .hero h1 {
+    font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+    margin-bottom: 22px;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--signal);
+  }
+
+  .hero-lede {
+    font-size: 17.5px;
+    line-height: 1.72;
+    color: var(--ink-soft);
+    max-width: 34em;
+    margin-bottom: 28px;
+  }
+  .hero-lede strong { color: var(--ink); font-weight: 600; }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 34px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 11px 18px;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    color: var(--paper);
+    background: var(--ink);
+    transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+  }
+  .btn:hover {
+    color: var(--paper);
+    background: var(--signal-deep);
+    border-color: var(--signal-deep);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -12px rgba(21,22,15,.8);
+  }
+  .btn.ghost {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .btn.ghost:hover {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--ink);
+    transform: translateY(-1px);
+  }
+  .btn .arrow { font-family: var(--font-mono); font-weight: 400; }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
+  .stat dt {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 4px;
+  }
+  .stat dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+  .stat dd small { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-faint); font-family: var(--font-mono); margin-top: 2px; }
+
+  /* monitor */
+  .monitor {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-radius: 6px;
+    padding: 18px 18px 16px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #2a2c20;
+  }
+  .monitor::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 4px);
+    mix-blend-mode: screen;
+  }
+  .monitor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    color: var(--code-muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #f0a58d;
+  }
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--signal);
+    box-shadow: 0 0 0 0 rgba(228,80,42,.5);
+    animation: pulse 2.4s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(228,80,42,.45); }
+    70% { box-shadow: 0 0 0 8px rgba(228,80,42,0); }
+    100% { box-shadow: 0 0 0 0 rgba(228,80,42,0); }
+  }
+
+  .monitor-canvas-wrap {
+    position: relative;
+    border-top: 1px solid #2c2e22;
+    border-bottom: 1px solid #2c2e22;
+    padding: 10px 0;
+  }
+  canvas#signal {
+    display: block;
+    width: 100%;
+    height: 168px;
+  }
+
+  .readouts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: #2c2e22;
+    border: 1px solid #2c2e22;
+    margin-top: 14px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .readout {
+    background: var(--code-bg-2);
+    padding: 9px 8px 8px;
+    min-width: 0;
+  }
+  .readout span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--code-muted);
+    margin-bottom: 3px;
+  }
+  .readout b {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #f2d6c9;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .monitor-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 12px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--code-muted);
+    letter-spacing: .04em;
+  }
+  .monitor-foot .ok { color: #9ed6b9; }
+
+  /* ---------- sections ---------- */
+  .section {
+    padding: 58px 0 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .section:last-of-type { border-bottom: 0; }
+
+  .section-head {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 18px;
+    margin-bottom: 30px;
+  }
+  .section-index {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .08em;
+    color: var(--signal);
+    padding-top: 7px;
+  }
+  .section-title {
+    font-size: clamp(1.7rem, 3.1vw, 2.35rem);
+    margin-bottom: 12px;
+  }
+  .section-lead {
+    color: var(--ink-soft);
+    max-width: 62ch;
+    font-size: 15.5px;
+    line-height: 1.72;
+    margin: 0;
+  }
+
+  .section-body { padding-left: 92px; }
+  .section-body > *:first-child { margin-top: 0; }
+
+  .subhead {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 38px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .subhead::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .subhead:first-child { margin-top: 0; }
+
+  h3.sub-title {
+    font-size: 1.28rem;
+    margin: 34px 0 12px;
+  }
+  h3.sub-title:first-child { margin-top: 0; }
+
+  .body-text { color: var(--ink-soft); max-width: 68ch; }
+  .body-text strong { color: var(--ink); }
+  .body-text code, .inline-code {
+    font-family: var(--font-mono);
+    font-size: .875em;
+    background: rgba(21,22,15,.06);
+    border: 1px solid rgba(21,22,15,.08);
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  /* ---------- pipeline ---------- */
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.3);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin: 6px 0 18px;
+  }
+  .stage {
+    flex: 1 1 118px;
+    min-width: 108px;
+    padding: 16px 12px 14px;
+    position: relative;
+    border-right: 1px solid var(--line);
+    transition: background .18s ease;
+  }
+  .stage:last-child { border-right: 0; }
+  .stage:hover { background: var(--signal-wash); }
+  .stage .num {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-faint);
+    letter-spacing: .1em;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .stage .name { font-size: 13px; font-weight: 600; display: block; line-height: 1.3; }
+  .stage .api {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--mint);
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .stage.accent { background: var(--ink); color: var(--paper); }
+  .stage.accent .num { color: #b9b7a6; }
+  .stage.accent .api { color: #f0a58d; }
+  .stage.accent:hover { background: #23251a; }
+
+  /* ---------- architecture ---------- */
+  .arch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .layer {
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.34);
+    padding: 16px 16px 15px;
+    border-radius: var(--radius);
+  }
+  .layer .tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    color: var(--signal);
+    text-transform: uppercase;
+  }
+  .layer h4 { font-size: 1.05rem; margin: 7px 0 5px; }
+  .layer p { font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; margin: 0; }
+  .layer .types {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    line-height: 1.7;
+    word-break: break-word;
+  }
+
+  .dep-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 12px 16px;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .02em;
+  }
+  .dep-note span { color: var(--code-muted); }
+  .dep-note b { color: #f0b79f; font-weight: 500; }
+
+  /* ---------- code ---------- */
+  .code-shell {
+    position: relative;
+    background: var(--code-bg);
+    border-radius: 6px;
+    margin: 14px 0 18px;
+    border: 1px solid #2a2c20;
+    overflow: hidden;
+    box-shadow: 0 1px 0 rgba(21,22,15,.12);
+  }
+  .code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px 8px 15px;
+    border-bottom: 1px solid #2c2e22;
+    background: #191b12;
+  }
+  .code-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--code-muted);
+  }
+  .copy-btn {
+    border: 1px solid #3a3d2c;
+    background: transparent;
+    color: #c9c7b8;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: border-color .16s ease, color .16s ease, background .16s ease;
+  }
+  .copy-btn:hover { color: #fff; border-color: #6b6e55; background: rgba(255,255,255,.04); }
+  .copy-btn.done { color: #9ed6b9; border-color: #4f7a62; }
+
+  pre {
+    margin: 0;
+    padding: 16px 18px 18px;
+    overflow-x: auto;
+    font-size: 12.6px;
+    line-height: 1.72;
+    color: var(--code-fg);
+    tab-size: 4;
+  }
+  pre code { font-family: var(--font-mono); white-space: pre; }
+  .code-shell pre::-webkit-scrollbar { height: 8px; }
+  .code-shell pre::-webkit-scrollbar-thumb { background: #3a3d2c; border-radius: 8px; }
+
+  /* subtle syntax roles (manual spans where useful) */
+  .tok-k { color: #f0a58d; }
+  .tok-t { color: #a9d2c2; }
+  .tok-s { color: #d9c98e; }
+  .tok-c { color: #7f8071; }
+  .tok-n { color: #c7b6e0; }
+
+  /* ---------- tabs ---------- */
+  .tabs { margin: 16px 0 20px; }
+  .tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    border-bottom: 1px solid var(--line-strong);
+    margin-bottom: 0;
+  }
+  .tab-btn {
+    appearance: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 14px 10px;
+    cursor: pointer;
+    margin-bottom: -1px;
+    transition: color .16s ease, border-color .16s ease;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+  .tab-panel[hidden] { display: none; }
+  .tab-panel { padding-top: 14px; }
+  .tab-panel p { color: var(--ink-soft); font-size: 14.5px; }
+
+  /* ---------- tables ---------- */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgba(255,255,255,.32);
+    margin: 14px 0 18px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 540px;
+  }
+  thead th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line-strong);
+    background: rgba(21,22,15,.035);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    color: var(--ink-soft);
+    line-height: 1.55;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(228,80,42,.045); }
+  tbody td strong { color: var(--ink); font-weight: 600; }
+  td code, th code {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .nowrap { white-space: nowrap; }
+  .num-col { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---------- callouts ---------- */
+  .callout {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 12px;
+    padding: 15px 17px;
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--signal);
+    background: var(--signal-wash);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    margin: 16px 0;
+    font-size: 13.5px;
+    line-height: 1.62;
+    color: #5c2c1c;
+  }
+  .callout .ico { font-family: var(--font-mono); font-size: 14px; line-height: 1.5; color: var(--signal-deep); }
+  .callout strong { color: #3f1d12; }
+  .callout.mint {
+    background: var(--mint-wash);
+    border-left-color: var(--mint);
+    color: #144c43;
+  }
+  .callout.mint .ico { color: var(--mint); }
+  .callout.mint strong { color: #0a3a33; }
+
+  /* ---------- route cards ---------- */
+  .routes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0 18px;
+  }
+  .route {
+    border-top: 2px solid var(--ink);
+    padding: 15px 2px 4px;
+  }
+  .route .k {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    color: var(--signal);
+    text-transform: uppercase;
+  }
+  .route h4 { font-size: 1.02rem; margin: 7px 0 6px; }
+  .route p { font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; margin: 0 0 8px; }
+  .route .api-list { font-family: var(--font-mono); font-size: 10.5px; color: var(--mint); line-height: 1.7; word-break: break-word; }
+
+  /* ---------- api reference ---------- */
+  .api-tools {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 4px 0 18px;
+    flex-wrap: wrap;
+  }
+  .api-search {
+    flex: 1 1 260px;
+    min-width: 200px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 10px 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: rgba(255,255,255,.55);
+    color: var(--ink);
+  }
+  .api-search::placeholder { color: var(--ink-faint); }
+  .api-search:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: var(--signal); }
+  .api-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    white-space: nowrap;
+  }
+
+  .api-group { margin-bottom: 8px; }
+  .api-group > h3 {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    color: var(--ink);
+    margin: 24px 0 6px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .api-item {
+    display: grid;
+    grid-template-columns: minmax(150px, .36fr) minmax(0, 1fr);
+    gap: 6px 20px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .api-item:last-child { border-bottom: 0; }
+  .api-item .sig {
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    color: var(--ink);
+    line-height: 1.55;
+    word-break: break-word;
+  }
+  .api-item .sig .kind {
+    display: inline-block;
+    font-size: 8.5px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    padding: 0 4px;
+    margin-right: 5px;
+    vertical-align: 1px;
+  }
+  .api-item .desc { color: var(--ink-soft); line-height: 1.55; font-size: 12.5px; }
+  .api-item .desc code { font-size: 11.5px; }
+  .api-empty {
+    padding: 26px 4px;
+    color: var(--ink-faint);
+    font-size: 14px;
+    display: none;
+  }
+  .api-empty.show { display: block; }
+
+  /* ---------- state machine ---------- */
+  .stateflow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.3);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    margin: 14px 0 8px;
+  }
+  .state {
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    padding: 4px 12px;
+    background: var(--paper);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .state.playing { background: var(--ink); color: var(--paper); }
+  .state.paused { background: var(--signal-wash); border-color: var(--signal); color: var(--signal-deep); }
+  .arrow { color: var(--ink-faint); }
+  .state-note { font-size: 11px; color: var(--ink-faint); }
+
+  /* ---------- pitfalls ---------- */
+  .pitfalls { counter-reset: pit; margin: 16px 0 0; padding: 0; list-style: none; }
+  .pitfalls li {
+    counter-increment: pit;
+    position: relative;
+    padding: 13px 0 13px 44px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13.8px;
+    line-height: 1.62;
+    color: var(--ink-soft);
+  }
+  .pitfalls li:last-child { border-bottom: 0; }
+  .pitfalls li::before {
+    content: counter(pit, decimal-leading-zero);
+    position: absolute;
+    left: 0;
+    top: 14px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--signal);
+    border: 1px solid var(--line-strong);
+    padding: 0 5px;
+    border-radius: 2px;
+    line-height: 1.6;
+  }
+  .pitfalls strong { color: var(--ink); }
+
+  /* ---------- defaults compact ---------- */
+  .default-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin: 16px 0;
+  }
+  .default-row {
+    background: rgba(255,255,255,.42);
+    padding: 11px 14px;
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: baseline;
+    font-size: 12.5px;
+  }
+  .default-row span { color: var(--ink-soft); }
+  .default-row b {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* ---------- footer ---------- */
+  .footer {
+    border-top: 1px solid var(--line);
+    padding: 46px 0 70px;
+    margin-top: 8px;
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 34px;
+  }
+  .footer h3 { font-size: 1.15rem; margin-bottom: 10px; }
+  .footer p { font-size: 13px; color: var(--ink-soft); max-width: 40ch; }
+  .footer .doc-links { list-style: none; margin: 0; padding: 0; }
+  .footer .doc-links li { margin-bottom: 7px; }
+  .footer .doc-links a { font-size: 13px; color: var(--ink-soft); text-decoration: none; border-bottom: 1px solid transparent; }
+  .footer .doc-links a:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+  .footer .doc-links code { font-size: 11px; color: var(--ink-faint); margin-left: 6px; }
+  .footer-meta {
+    margin-top: 38px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    letter-spacing: .03em;
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 34px; }
+    .rail { display: none; }
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+    .monitor { max-width: 560px; }
+    .section-body { padding-left: 0; }
+    .section-head { grid-template-columns: 56px minmax(0, 1fr); }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 760px) {
+    .topbar-inner { padding: 0 18px; height: 58px; gap: 14px; }
+    .topnav {
+      position: absolute;
+      top: 58px;
+      left: 0;
+      right: 0;
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 18px 14px;
+      box-shadow: 0 18px 30px -22px rgba(21,22,15,.5);
+    }
+    .topnav.open { display: flex; }
+    .topnav a { padding: 11px 6px; border-bottom: 1px solid rgba(21,22,15,.06); border-radius: 0; }
+    .topbar-ver { display: none; }
+    .menu-btn { display: inline-block; }
+    .shell { padding: 0 18px; }
+    .hero { padding-bottom: 40px; }
+    .hero h1 { font-size: clamp(2.15rem, 10vw, 3rem); }
+    .stat-row { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .stat-row .stat:last-child { grid-column: 1 / -1; }
+    .readouts { grid-template-columns: 1fr 1fr; }
+    .section { padding-top: 44px; }
+    .section-head { grid-template-columns: 1fr; gap: 6px; }
+    .section-index { padding-top: 0; }
+    .arch { grid-template-columns: 1fr; }
+    .routes { grid-template-columns: 1fr; gap: 18px; }
+    .default-grid { grid-template-columns: 1fr; }
+    .api-item { grid-template-columns: 1fr; gap: 3px; padding: 11px 2px; }
+    .footer-grid { grid-template-columns: 1fr; gap: 26px; }
+    .stateflow { gap: 6px; padding: 13px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+
+  @media print {
+    .topbar, .rail, .menu-btn, .copy-btn, .hero-actions, canvas#signal { display: none !important; }
+    body { background: #fff; }
+    .layout { display: block; padding: 0; }
+    .section-body { padding-left: 0; }
+    .code-shell, .monitor { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top" aria-label="WallPaperAudioProcessing 首页">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">WallPaperAudioProcessing</span>
+    </a>
+    <nav class="topnav" id="topnav" aria-label="页面导航">
+      <a href="#architecture">架构</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="#model">数据模型</a>
+      <a href="#options">参数</a>
+      <a href="#playback">播放与律动</a>
+      <a href="#mapping">三轴映射</a>
+      <a href="#lifecycle">生命周期</a>
+      <a href="#api">API 速查</a>
+    </nav>
+    <span class="topbar-ver">.NET 10 / C# 14</span>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topnav">目录</button>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="layout">
+
+    <!-- left rail -->
+    <aside class="rail" aria-label="章节目录">
+      <p class="rail-label">Document index</p>
+      <ol id="toc">
+        <li><a href="#top"><span class="n">00</span> 概览</a></li>
+        <li><a href="#architecture"><span class="n">01</span> 类库结构</a></li>
+        <li><a href="#quickstart"><span class="n">02</span> 五分钟上手</a></li>
+        <li><a href="#model"><span class="n">03</span> 数据模型</a></li>
+        <li><a href="#options"><span class="n">04</span> 参数配置</a></li>
+        <li><a href="#playback"><span class="n">05</span> 播放与律动</a></li>
+        <li><a href="#mapping"><span class="n">06</span> 三轴映射</a></li>
+        <li><a href="#lifecycle"><span class="n">07</span> 生命周期与线程</a></li>
+        <li><a href="#api"><span class="n">08</span> API 速查</a></li>
+        <li><a href="#faq"><span class="n">09</span> 常见问题</a></li>
+        <li><a href="#docs"><span class="n">10</span> 相关文档</a></li>
+      </ol>
+      <div class="rail-note">
+        <strong>阅读路径</strong><br />
+        只想取数据 → 02 → 03；<br />
+        想画频谱 → 03 → 04；<br />
+        想让画面跟音乐动 → 05 → 06。
+      </div>
+    </aside>
+
+    <main id="content">
+
+      <!-- ================= HERO ================= -->
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow">C# audio analysis · offline DSP · runtime sampling</p>
+          <h1 id="hero-title">把音频变成<em>可采样</em><br />的视觉信号。</h1>
+          <p class="hero-lede">
+            <strong>WallPaperAudioProcessing</strong> 是一个面向视觉系统的通用音频分析类库：
+            一次解码，产出频谱、平滑特征、柱状图数据与三轴变换；运行时按播放时间零分配采样，
+            可以驱动任意画面、图层或硬件动画。
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="#quickstart">五分钟上手 <span class="arrow">→</span></a>
+            <a class="btn ghost" href="#api">API 速查 <span class="arrow">↗</span></a>
+          </div>
+          <dl class="stat-row">
+            <div class="stat">
+              <dt>Target</dt>
+              <dd>net10.0<small>普通类库，无 UI 依赖</small></dd>
+            </div>
+            <div class="stat">
+              <dt>Dependencies</dt>
+              <dd>NAudio · FftSharp<small>只留在 Core 内部</small></dd>
+            </div>
+            <div class="stat">
+              <dt>Public surface</dt>
+              <dd>12<small>个公开命名空间</small></dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="monitor" role="img" aria-label="信号监视器示意：16 根频谱柱与三轴变换读数">
+          <div class="monitor-head">
+            <span>Signal monitor / 16-band</span>
+            <span class="live"><span class="live-dot" aria-hidden="true"></span>live</span>
+          </div>
+          <div class="monitor-canvas-wrap">
+            <canvas id="signal" width="560" height="168"></canvas>
+          </div>
+          <div class="readouts">
+            <div class="readout"><span>Scale</span><b id="ro-scale">1.000</b></div>
+            <div class="readout"><span>Offset X</span><b id="ro-x">+0.000</b></div>
+            <div class="readout"><span>Offset Y</span><b id="ro-y">+0.000</b></div>
+            <div class="readout"><span>Rotation</span><b id="ro-r">+0.00°</b></div>
+          </div>
+          <div class="monitor-foot">
+            <span>fft 2048 · hop 1024 · 23.44 fps</span>
+            <span class="ok">0 alloc / frame</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 01 ARCHITECTURE ================= -->
+      <section class="section" id="architecture" aria-labelledby="arch-title">
+        <div class="section-head">
+          <div class="section-index">01</div>
+          <div>
+            <h2 class="section-title" id="arch-title">类库结构：一条从文件到画面的流水线</h2>
+            <p class="section-lead">
+              职责按「门面 → 引擎 → 数据」单向划分。上层只认识 <code class="inline-code">AudioProcessor</code>，
+              下层只产出不可变数据；播放与律动是横向扩展，不改变分析链路。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="arch">
+            <div class="layer">
+              <span class="tag">Engine</span>
+              <h4>使用者门面</h4>
+              <p>一个对象收敛初始化、分析、播放与律动会话。普通业务代码只需要这一层。</p>
+              <div class="types">AudioProcessor<br />AudioConsoleReporter</div>
+            </div>
+            <div class="layer">
+              <span class="tag">Core / Core.Dsp</span>
+              <h4>引擎与 DSP</h4>
+              <p>进程级共享引擎，负责解码、统计、频谱、特征与数据包装配。原子 DSP 组件可独立验证。</p>
+              <div class="types">AudioProcessCore · AudioFileLoader<br />SpectrumAnalyzer · FeatureExtractor<br />TransformMapper · FftProcessor</div>
+            </div>
+            <div class="layer">
+              <span class="tag">Model</span>
+              <h4>不可变数据</h4>
+              <p>样本、信息、频谱、特征、柱数据与变换参数。构造后不改，可跨线程共享。</p>
+              <div class="types">AudioAnalysisBundle · AudioBarData<br />SpectrumTrack · FeatureTrack<br />VisualTransform · Options</div>
+            </div>
+          </div>
+
+          <div class="arch" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+            <div class="layer">
+              <span class="tag">Rhythm</span>
+              <h4>律动事件</h4>
+              <p>把逐帧特征变成 Frame / AxisChanged / Impulse 事件。</p>
+              <div class="types">RhythmSession · RhythmBehaviour<br />RhythmBinding</div>
+            </div>
+            <div class="layer">
+              <span class="tag">Playback</span>
+              <h4>播放后端</h4>
+              <p>只暴露最小播放契约，默认 Windows MCI，可注入自定义实现。</p>
+              <div class="types">IAudioPlayback<br />AudioPlaybackState</div>
+            </div>
+            <div class="layer">
+              <span class="tag">Utils</span>
+              <h4>参数预设</h4>
+              <p>频带边界与对数分带的纯数据查表。</p>
+              <div class="types">BandPresets</div>
+            </div>
+            <div class="layer">
+              <span class="tag">WinAPI</span>
+              <h4>平台互操作</h4>
+              <p>MCI 与内核调用的 P/Invoke 细节，业务侧无需直接接触。</p>
+              <div class="types">WinMm · Kernel32<br />MciCommands</div>
+            </div>
+          </div>
+
+          <div class="dep-note" aria-label="依赖方向">
+            <span>依赖方向</span>
+            <b>Engine → Core → Model</b>
+            <b>Core → Rhythm</b>
+            <b>Playback → WinAPI</b>
+            <span>·</span>
+            <span>Model 不依赖任何上层</span>
+          </div>
+
+          <h3 class="sub-title">从解码到事件的完整链路</h3>
+          <div class="pipeline" aria-label="音频处理流水线">
+            <div class="stage"><span class="num">01</span><span class="name">解码</span><span class="api">AudioClip</span></div>
+            <div class="stage"><span class="num">02</span><span class="name">分帧</span><span class="api">FrameSplitter</span></div>
+            <div class="stage"><span class="num">03</span><span class="name">加窗</span><span class="api">WindowFunctions</span></div>
+            <div class="stage"><span class="num">04</span><span class="name">FFT</span><span class="api">FftProcessor</span></div>
+            <div class="stage"><span class="num">05</span><span class="name">频带分箱</span><span class="api">BandMapper</span></div>
+            <div class="stage"><span class="num">06</span><span class="name">包络平滑</span><span class="api">EnvelopeFollower</span></div>
+            <div class="stage"><span class="num">07</span><span class="name">归一化</span><span class="api">Normalizer</span></div>
+            <div class="stage accent"><span class="num">08</span><span class="name">数据包</span><span class="api">AudioAnalysisBundle</span></div>
+            <div class="stage"><span class="num">09</span><span class="name">三轴映射</span><span class="api">TransformMapper</span></div>
+            <div class="stage"><span class="num">10</span><span class="name">律动事件</span><span class="api">RhythmSession</span></div>
+          </div>
+          <p class="body-text">
+            01–07 是离线阶段，通常放在后台线程；08 之后是消费阶段，按播放时间随机访问。
+            这条边界决定了使用方式：<strong>分析可以慢，采样必须快</strong>。
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= 02 QUICKSTART ================= -->
+      <section class="section" id="quickstart" aria-labelledby="quick-title">
+        <div class="section-head">
+          <div class="section-index">02</div>
+          <div>
+            <h2 class="section-title" id="quick-title">五分钟上手</h2>
+            <p class="section-lead">
+              类库本身是普通类库（<code class="inline-code">net10.0</code>），宿主可以是 WPF、控制台、Unity 或任何 .NET 应用。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <div class="subhead">Step 1 · 添加项目引用</div>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">MyApp.csproj</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code>&lt;ItemGroup&gt;
+  &lt;ProjectReference Include="..\WallPaperAudioProcessing\WallPaperAudioProcessing.csproj" /&gt;
+&lt;/ItemGroup&gt;</code></pre>
+          </div>
+
+          <div class="subhead">Step 2 · 最小可运行示例</div>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">Program.cs</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-k">using</span> WallPaperAudioProcessing.Engine;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;   <span class="tok-c">// 中文控制台先设一次</span>
+
+<span class="tok-k">using</span> <span class="tok-k">var</span> processor = <span class="tok-k">new</span> <span class="tok-t">AudioProcessor</span>();
+
+<span class="tok-t">AudioAnalysis</span> analysis = processor.<span class="tok-n">Analyze</span>(<span class="tok-s">@"D:\music\test.mp3"</span>);
+processor.<span class="tok-n">PrintInfo</span>(analysis.Info);
+
+Console.<span class="tok-n">WriteLine</span>($<span class="tok-s">"峰值 {analysis.Info.PeakDbfs:0.0} dBFS，时长 {analysis.Info.Duration}"</span>);</code></pre>
+          </div>
+          <div class="callout">
+            <span class="ico" aria-hidden="true">!</span>
+            <div>
+              <strong>门面是共享引擎的入口。</strong>
+              一个进程只应创建一个 <code>AudioProcessor</code>，窗口关闭时 <code>Dispose</code> 一次。
+              不要每个控件 new 一个——第一次 Dispose 会关停整个进程的引擎。
+            </div>
+          </div>
+
+          <div class="subhead">三条典型路线</div>
+          <div class="routes">
+            <div class="route">
+              <span class="k">Route A</span>
+              <h4>只读文件 / 看信息</h4>
+              <p>做素材检查、批量统计、导入前的格式校验。</p>
+              <div class="api-list">Analyze · Load · Inspect<br />AnalyzeAndPrint · PrintInfo</div>
+            </div>
+            <div class="route">
+              <span class="k">Route B</span>
+              <h4>画频谱柱状图</h4>
+              <p>拿到每帧每根柱子的高度，直接驱动渲染循环。</p>
+              <div class="api-list">CreateBundle → Bars<br />GetInterpolatedFrame(seconds, buffer)</div>
+            </div>
+            <div class="route">
+              <span class="k">Route C</span>
+              <h4>让画面跟音乐动</h4>
+              <p>打开音频、每帧 Update，消费三轴变换与瞬态事件。</p>
+              <div class="api-list">Open → Play → Update<br />RhythmSource · RhythmBehaviour</div>
+            </div>
+          </div>
+
+          <div class="subhead">三条路线的最小代码</div>
+          <div class="tabs" data-tabs>
+            <div class="tab-list" role="tablist" aria-label="路线代码示例">
+              <button class="tab-btn" role="tab" id="tab-a" aria-controls="panel-a" aria-selected="true" data-tab="a">A · 读信息</button>
+              <button class="tab-btn" role="tab" id="tab-b" aria-controls="panel-b" aria-selected="false" data-tab="b" tabindex="-1">B · 画柱</button>
+              <button class="tab-btn" role="tab" id="tab-c" aria-controls="panel-c" aria-selected="false" data-tab="c" tabindex="-1">C · 律动</button>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-a" aria-labelledby="tab-a">
+              <p>读一次文件，同时拿到样本与静态信息；不要分别调 <code class="inline-code">Load</code> 和 <code class="inline-code">Inspect</code>，那会解码两遍。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">Read info</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code><span class="tok-t">AudioAnalysis</span> analysis = processor.<span class="tok-n">Analyze</span>(path);
+
+<span class="tok-t">AudioClip</span> clip = analysis.Clip;
+<span class="tok-t">AudioFileInfo</span> info = analysis.Info;
+
+Console.<span class="tok-n">WriteLine</span>($<span class="tok-s">"{info.SampleRate} Hz · {info.ChannelLayout} · {info.PeakDbfs:0.0} dBFS"</span>);</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-b" aria-labelledby="tab-b" hidden>
+              <p>一次构建完整数据包；渲染循环里复用同一个缓冲，逐帧零分配。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">Spectrum bars</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code><span class="tok-t">AudioAnalysisBundle</span> bundle = processor.<span class="tok-n">CreateBundle</span>(path, <span class="tok-k">new</span> <span class="tok-t">SpectrumAnalysisOptions</span>
+{
+    WindowSizePreset = <span class="tok-t">FftWindowSize</span>.Size2048,
+    Overlap = <span class="tok-t">OverlapRatio</span>.Half,
+    Bands = <span class="tok-t">BandPreset</span>.SixteenBand,
+});
+
+<span class="tok-k">float</span>[] buffer = <span class="tok-k">new</span> <span class="tok-k">float</span>[bundle.Bars.BandCount];
+
+<span class="tok-k">void</span> <span class="tok-n">OnRendering</span>(<span class="tok-k">double</span> seconds)
+{
+    bundle.Bars.<span class="tok-n">GetInterpolatedFrame</span>(seconds, buffer);
+    <span class="tok-c">// buffer 就是这一帧的柱子高度（0~1，顺序与 Bars.Labels 一致）</span>
+}</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-c" aria-labelledby="tab-c" hidden>
+              <p><code class="inline-code">Open</code> 只构建律动包；播放位置由后端轮询，<code class="inline-code">Update</code> 是律动系统的心跳。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">Playback + rhythm</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code>processor.<span class="tok-n">Open</span>(<span class="tok-s">@"D:\music\song.mp3"</span>);
+processor.<span class="tok-n">Play</span>();
+
+<span class="tok-t">IRhythmEventSource</span> rhythm = processor.RhythmSource;
+
+rhythm.Frame += (_, e) =&gt;
+{
+    <span class="tok-t">VisualTransform</span> t = e.Transform;
+    <span class="tok-c">// t.Scale / t.OffsetX / t.OffsetY / t.RotationDegrees</span>
+};
+
+<span class="tok-c">// 渲染循环每帧调用；不调用就没有律动事件</span>
+processor.<span class="tok-n">Update</span>();</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 03 MODEL ================= -->
+      <section class="section" id="model" aria-labelledby="model-title">
+        <div class="section-head">
+          <div class="section-index">03</div>
+          <div>
+            <h2 class="section-title" id="model-title">数据模型：一次解码，四种消费视角</h2>
+            <p class="section-lead">
+              所有中间产物都来自同一次解码，打包在 <code class="inline-code">AudioAnalysisBundle</code> 里。
+              每一层回答不同问题：文件是什么、频谱是什么、视觉量是多少、柱子怎么画。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <h3 class="sub-title">AudioAnalysisBundle：完整数据包</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>成员</th><th>类型</th><th>用途</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>Clip</code></td><td><code>AudioClip</code></td><td>原始交错样本，保留声道布局。</td></tr>
+                <tr><td><code>Mono</code></td><td><code>AudioClip</code></td><td>惰性下混的单声道版本；源本身是单声道时直接返回自身。</td></tr>
+                <tr><td><code>Info</code></td><td><code>AudioFileInfo</code></td><td>时长、采样率、声道、峰值、RMS、源编码。</td></tr>
+                <tr><td><code>Spectrum</code></td><td><code>SpectrumTrack</code></td><td>幅度谱与频带电平（物理量，未归一化）。</td></tr>
+                <tr><td><code>Features</code></td><td><code>FeatureTrack</code></td><td>平滑并归一化后的视觉量（0~1）。</td></tr>
+                <tr><td><code>Bars</code></td><td><code>AudioBarData</code></td><td>柱状图绑定视图，直接每帧取整行。</td></tr>
+                <tr><td><code>SpectrumOptions</code></td><td><code>SpectrumAnalysisOptions</code></td><td>本次频谱参数，排查分辨率时对照。</td></tr>
+                <tr><td><code>WithEnvelope(env, norm?)</code></td><td><code>AudioAnalysisBundle</code></td><td>复用频谱，只重做平滑与归一化。</td></tr>
+                <tr><td><code>CreateTransformMapper(opts?)</code></td><td><code>TransformMapper</code></td><td>用本包特征建三轴映射器。</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="sub-title">四种消费视角</h3>
+          <div class="tabs" data-tabs>
+            <div class="tab-list" role="tablist" aria-label="数据模型示例">
+              <button class="tab-btn" role="tab" id="tab-clip" aria-controls="panel-clip" aria-selected="true" data-tab="clip">AudioClip</button>
+              <button class="tab-btn" role="tab" id="tab-spec" aria-controls="panel-spec" aria-selected="false" data-tab="spec" tabindex="-1">SpectrumTrack</button>
+              <button class="tab-btn" role="tab" id="tab-feat" aria-controls="panel-feat" aria-selected="false" data-tab="feat" tabindex="-1">FeatureTrack</button>
+              <button class="tab-btn" role="tab" id="tab-bars" aria-controls="panel-bars" aria-selected="false" data-tab="bars" tabindex="-1">AudioBarData</button>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-clip" aria-labelledby="tab-clip">
+              <p><strong>问题：文件里有什么？</strong> 交错浮点样本 + 采样率 + 声道数，是所有下游数据的源头。</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>成员</th><th>含义</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>SampleRate</code></td><td>采样率（Hz）</td></tr>
+                    <tr><td><code>ChannelCount</code></td><td>声道数</td></tr>
+                    <tr><td><code>InterleavedSamples</code></td><td><code>ReadOnlyMemory&lt;float&gt;</code>，交错样本</td></tr>
+                    <tr><td><code>SampleFrames</code></td><td>每声道样本数</td></tr>
+                    <tr><td><code>Duration</code></td><td>时长 <code>TimeSpan</code></td></tr>
+                    <tr><td><code>GetChannel(int)</code></td><td>抽取某个声道的独立数组（一次 O(帧数) 拷贝）</td></tr>
+                    <tr><td><code>ToMono()</code> / <code>MixToMono()</code></td><td>下混为单声道 <code>AudioClip</code> / <code>float[]</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" hidden>
+              <p><strong>问题：频谱里是什么？</strong> 物理量，用于调参和验证算法，不直接驱动视觉。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">SpectrumTrack</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code>Console.<span class="tok-n">WriteLine</span>($<span class="tok-s">"帧数 {spectrum.FrameCount}，帧率 {spectrum.FrameRate:0.#} Hz"</span>);
+Console.<span class="tok-n">WriteLine</span>($<span class="tok-s">"真实分辨率 {spectrum.FrequencyResolution:0.#} Hz"</span>);
+Console.<span class="tok-n">WriteLine</span>($<span class="tok-s">"bin 间隔 {spectrum.BinFrequencySpacing:0.#} Hz"</span>);
+
+ReadOnlySpan&lt;<span class="tok-k">float</span>&gt; levels = spectrum.<span class="tok-n">GetBandLevels</span>(0);   <span class="tok-c">// 某帧各带电平</span>
+ReadOnlySpan&lt;<span class="tok-k">double</span>&gt; mags = spectrum.<span class="tok-n">GetMagnitudes</span>(0);  <span class="tok-c">// 某帧单边幅度谱</span>
+<span class="tok-k">double</span> t = spectrum.<span class="tok-n">GetFrameCenterTime</span>(0);              <span class="tok-c">// 对齐播放用中心时刻</span></code></pre>
+              </div>
+              <p class="body-text">
+                <code class="inline-code">Get*</code> 返回内部数组切片，只读、零分配，不要跨帧长期持有。
+                <code class="inline-code">FrequencyResolution</code> 由窗长决定，<code class="inline-code">BinFrequencySpacing</code> 受补零影响，两者不要混用。
+              </p>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-feat" aria-labelledby="tab-feat" hidden>
+              <p><strong>问题：视觉量是多少？</strong> 三份数据并存：原始电平、平滑包络、归一化值。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">FeatureTrack</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code>ReadOnlySpan&lt;<span class="tok-k">float</span>&gt; values = features.<span class="tok-n">GetValues</span>(frameIndex);    <span class="tok-c">// 已平滑、已归一化（给渲染）</span>
+ReadOnlySpan&lt;<span class="tok-k">float</span>&gt; env    = features.<span class="tok-n">GetEnvelopes</span>(frameIndex); <span class="tok-c">// 平滑后、未归一化</span>
+ReadOnlySpan&lt;<span class="tok-k">float</span>&gt; raw    = features.<span class="tok-n">GetLevels</span>(frameIndex);    <span class="tok-c">// 原始电平（判断上游信号）</span>
+
+<span class="tok-k">float</span> v = features.<span class="tok-n">SampleBandValue</span>(bandIndex: 0, seconds: 12.34);
+<span class="tok-k">var</span> row = <span class="tok-k">new</span> <span class="tok-k">float</span>[features.BandCount];
+features.<span class="tok-n">SampleValues</span>(seconds, row);</code></pre>
+              </div>
+              <div class="callout mint">
+                <span class="ico" aria-hidden="true">→</span>
+                <div><strong>换包络参数不要重算 FFT。</strong> 算一次频谱，用 <code>ExtractFeatures</code> 或 <code>WithEnvelope</code> 提取多次，平滑和归一化只要几毫秒。</div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-bars" aria-labelledby="tab-bars" hidden>
+              <p><strong>问题：第 i 帧第 b 根柱子多高？</strong> 画图只需知道高度和标签，不需要窗长、FFT 点数。</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>成员</th><th>说明</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>BandCount</code> / <code>FrameCount</code> / <code>FrameRate</code></td><td>柱数、帧数、帧率</td></tr>
+                    <tr><td><code>Labels</code></td><td>每根柱子的标签，如 <code>"60-81 Hz"</code></td></tr>
+                    <tr><td><code>Summaries</code></td><td><code>BarSummary</code>：Max / Mean / P95 / BinCount / IsUnstable</td></tr>
+                    <tr><td><code>GetInterpolatedFrame(seconds, buffer)</code></td><td>渲染循环热路径，零分配</td></tr>
+                    <tr><td><code>GetFrameCopy(frameIndex)</code></td><td>独立副本，可跨帧保留</td></tr>
+                    <tr><td><code>GetBandSeries(bandIndex)</code></td><td>单根柱子的完整时间序列</td></tr>
+                    <tr><td><code>GetFrameTime(frameIndex)</code></td><td>该帧中心时刻，对齐播放</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="body-text">
+                <code class="inline-code">Summaries[i].IsUnstable == true</code> 表示该带 bin 数少于 3，数值会明显抖动——这是 FFT 分辨率的限制，不是数据错误。
+              </p>
+            </div>
+          </div>
+
+          <h3 class="sub-title">VisualTransform：渲染层只认四个数</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>单位</th><th>默认 / 范围</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><code>Scale</code></td><td>倍率</td><td>1.0 / [1.0, 1.35]</td><td>1.0 为原尺寸；缩放作用点应为画面中心。</td></tr>
+                <tr><td><code>OffsetX</code></td><td>视口宽度比例</td><td>0 / [−0.10, 0.10]</td><td>0.035 表示右移 3.5% 视口宽度。</td></tr>
+                <tr><td><code>OffsetY</code></td><td>视口高度比例</td><td>0 / [−0.07, 0.07]</td><td>正值向下；默认轴关闭。</td></tr>
+                <tr><td><code>RotationDegrees</code></td><td>度</td><td>0 / [−10, 10]</td><td>正值顺时针（WPF 约定）。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            <code class="inline-code">VisualTransform</code> 是 <code class="inline-code">readonly record struct</code>，每帧返回不分配堆内存。
+            <code class="inline-code">ToAffineMatrix()</code> 只合成缩放与位移；旋转请用 <code class="inline-code">RotateTransform</code> 配合
+            <code class="inline-code">RenderTransformOrigin="0.5,0.5"</code> 绕中心旋转。
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= 04 OPTIONS ================= -->
+      <section class="section" id="options" aria-labelledby="options-title">
+        <div class="section-head">
+          <div class="section-index">04</div>
+          <div>
+            <h2 class="section-title" id="options-title">参数配置：预设优先，数字兜底</h2>
+            <p class="section-lead">
+              几何量（窗长、帧移、频带）既可以直接填数字，也可以用枚举预设。
+              规则统一为<strong>预设优先</strong>；两套参数不要混填。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <div class="subhead">SpectrumAnalysisOptions</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>默认</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><code>WindowSize</code></td><td>512</td><td>窗长（样本）。仅当 <code>WindowSizePreset</code> 为 null 时生效。</td></tr>
+                <tr><td><code>WindowSizePreset</code></td><td>null</td><td>推荐用法，所有预设都是 2 的幂。</td></tr>
+                <tr><td><code>HopSize</code></td><td>256</td><td>帧移。仅当 <code>Overlap</code> 为 null 时生效。</td></tr>
+                <tr><td><code>Overlap</code></td><td>null</td><td>推荐用法，自动算帧移：窗长 × (1 − 重叠率)。</td></tr>
+                <tr><td><code>FftSize</code></td><td>0</td><td>0 表示等于窗长；补零不提高真实分辨率。</td></tr>
+                <tr><td><code>BandEdgesHertz</code></td><td>三带边界</td><td>仅当 <code>Bands</code> 为 null 时生效。</td></tr>
+                <tr><td><code>Bands</code></td><td>null</td><td>频带预设，优先于边界数组。</td></tr>
+                <tr><td><code>WindowFunction</code></td><td><code>Hann</code></td><td>调参期间不要中途换窗。</td></tr>
+                <tr><td><code>ApplyWindow</code></td><td>true</td><td>旧开关；等价于用 <code>Rectangular</code> 表达不加窗。</td></tr>
+                <tr><td><code>DownmixToMono</code></td><td>true</td><td>关掉时要求输入本来就是单声道。</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout">
+            <span class="ico" aria-hidden="true">!</span>
+            <div>
+              <strong>两套参数不要混填。</strong> 设了 <code>WindowSizePreset</code> / <code>Overlap</code> / <code>Bands</code> 就用预设，
+              留空才回落到数字属性。混填时预设静默覆盖数字，排查起来很浪费时间。
+            </div>
+          </div>
+
+          <div class="subhead">EnvelopeOptions · 平滑</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>默认</th><th>含义</th></tr></thead>
+              <tbody>
+                <tr><td><code>AttackTimeConstantMs</code></td><td>30</td><td>上升时间常数；越小越灵敏。</td></tr>
+                <tr><td><code>ReleaseTimeConstantMs</code></td><td>250</td><td>下降时间常数；越大余韵越长。</td></tr>
+                <tr><td><code>Asymmetric</code></td><td>true</td><td>上升 / 下降使用不同常数。</td></tr>
+                <tr><td><code>InitializeFromFirstSample</code></td><td>true</td><td>避免开头假「渐入」。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="default-grid" aria-label="包络预设">
+            <div class="default-row"><span>ForScale · 缩放</span><b>30 / 250 ms</b></div>
+            <div class="default-row"><span>ForOffset · 位移</span><b>90 / 500 ms</b></div>
+            <div class="default-row"><span>ForRotation · 旋转</span><b>250 / 800 ms</b></div>
+            <div class="default-row"><span>三轴错开</span><b>产生层次感</b></div>
+          </div>
+
+          <div class="subhead">NormalizationOptions · 归一化</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>默认</th><th>含义</th></tr></thead>
+              <tbody>
+                <tr><td><code>Enabled</code></td><td>true</td><td>关掉后保留原始电平（量级随素材变化）。</td></tr>
+                <tr><td><code>Percentile</code></td><td>95</td><td>用分位数定满刻度，忽略最高 5% 极端值。</td></tr>
+                <tr><td><code>Floor</code> / <code>Ceiling</code></td><td>0 / 1</td><td>输出区间。</td></tr>
+                <tr><td><code>SilenceGate</code></td><td>1e-6</td><td>低于此值的频带整带归 0，防止噪声放大。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            判断归一化是否合适：若超过 30% 的帧值在 0.9 以上，说明太松，调高 <code class="inline-code">Percentile</code>；
+            若超过 50% 在 0.1 以下，说明太紧，调低 <code class="inline-code">Percentile</code>。
+            <code class="inline-code">PrintFeatureInfo</code> 会直接打印这些分布。
+          </p>
+
+          <div class="subhead">RhythmEventOptions · 事件判定</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>默认</th><th>含义</th></tr></thead>
+              <tbody>
+                <tr><td><code>ChangeEpsilon</code></td><td>1e-4</td><td>轴变化阈值，低于它不发 <code>AxisChanged</code>。</td></tr>
+                <tr><td><code>ImpulseThreshold</code></td><td>2.0</td><td>瞬态阈值（每秒多少个满幅度）；≤0 关闭。</td></tr>
+                <tr><td><code>ImpulseCooldownSeconds</code></td><td>0.12</td><td>同轴瞬态冷却。</td></tr>
+                <tr><td><code>SeekThresholdSeconds</code></td><td>0.35</td><td>向前跳变判定为 seek 的阈值。</td></tr>
+                <tr><td><code>CompletionEpsilonSeconds</code></td><td>0.02</td><td>完成判定容差。</td></tr>
+                <tr><td><code>SkipDuplicateFrames</code></td><td>true</td><td>时间与轴值都没变时跳过重复 <code>Frame</code>。</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="subhead">参数默认值总表</div>
+          <div class="default-grid">
+            <div class="default-row"><span>默认频谱分析</span><b>512 / 256 / Hann / 三带</b></div>
+            <div class="default-row"><span>律动包（Open）</span><b>三带 / 512 / 50% / Hann</b></div>
+            <div class="default-row"><span>画 16 带柱状图</span><b>2048 / 50% / Hann</b></div>
+            <div class="default-row"><span>归一化</span><b>P95 · 0~1 · gate 1e-6</b></div>
+            <div class="default-row"><span>律动事件</span><b>1e-4 / 2.0 / 0.12 s</b></div>
+            <div class="default-row"><span>结束判定</span><b>200 ms 稳定期</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 05 PLAYBACK ================= -->
+      <section class="section" id="playback" aria-labelledby="playback-title">
+        <div class="section-head">
+          <div class="section-index">05</div>
+          <div>
+            <h2 class="section-title" id="playback-title">播放与律动：心跳是 Update</h2>
+            <p class="section-lead">
+              <code class="inline-code">Open</code> 只构建律动包并切换会话；播放后端在第一次 <code class="inline-code">Play</code> 时惰性打开。
+              <code class="inline-code">Update</code> 轮询位置、推进律动会话并触发事件。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <div class="subhead">打开与播放</div>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">Playback control</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-k">using</span> <span class="tok-k">var</span> processor = <span class="tok-k">new</span> <span class="tok-t">AudioProcessor</span>();
+
+processor.<span class="tok-n">Open</span>(<span class="tok-s">@"D:\music\song.mp3"</span>);   <span class="tok-c">// 构建律动包并切换当前会话</span>
+processor.<span class="tok-n">Play</span>();                       <span class="tok-c">// 第一次调用时惰性打开默认 MCI 后端</span>
+
+<span class="tok-c">// 渲染循环里每帧调用；不调用就没有律动事件，播放本身不受影响</span>
+processor.<span class="tok-n">Update</span>();
+
+processor.<span class="tok-n">Pause</span>();                      <span class="tok-c">// 暂停并保留位置</span>
+processor.<span class="tok-n">Seek</span>(42.5);                   <span class="tok-c">// 跳到 42.5 秒，越界自动夹取</span>
+processor.<span class="tok-n">Stop</span>();                       <span class="tok-c">// 停止并把位置归零</span>
+processor.<span class="tok-n">Close</span>();                      <span class="tok-c">// 释放设备并清空当前会话</span></code></pre>
+          </div>
+
+          <h3 class="sub-title">播放状态机</h3>
+          <div class="stateflow" aria-label="播放状态机">
+            <span class="state">Stopped</span><span class="arrow">—Play()→</span>
+            <span class="state playing">Playing</span><span class="arrow">—Pause()→</span>
+            <span class="state paused">Paused</span><span class="arrow">—Play()→</span>
+            <span class="state playing">Playing</span>
+            <span class="state-note">Stop() 回到 0；自然结束停在时长位置</span>
+          </div>
+
+          <h3 class="sub-title">播放事件</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>事件</th><th>触发条件</th><th>备注</th></tr></thead>
+              <tbody>
+                <tr><td><code>AudioOpened</code></td><td>新音频打开且会话切换完成</td><td>换歌时每个新文件触发一次。</td></tr>
+                <tr><td><code>AudioClosed</code></td><td><code>Close()</code> 后</td><td>旧文件被新文件替换时不额外触发。</td></tr>
+                <tr><td><code>PlaybackStateChanged</code></td><td>播放 / 暂停 / 停止 / 自然结束</td><td>带前后状态与位置。</td></tr>
+                <tr><td><code>PositionChanged</code></td><td>每次 <code>Update</code> 且当前有音频</td><td>暂停时也触发（位置不变）。</td></tr>
+                <tr><td><code>PlaybackEnded</code></td><td>自然播放到结尾</td><td>往回 seek 后再次播到结尾会再次触发。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            <code class="inline-code">Update()</code> 内的触发顺序是：<strong>PlaybackEnded → PlaybackStateChanged → PositionChanged</strong>。
+            不要自己查后端位置，统一读 <code class="inline-code">processor.PositionSeconds</code>。
+          </p>
+
+          <h3 class="sub-title">律动事件：三种消费方式</h3>
+          <div class="tabs" data-tabs>
+            <div class="tab-list" role="tablist" aria-label="律动消费方式">
+              <button class="tab-btn" role="tab" id="tab-ev" aria-controls="panel-ev" aria-selected="true" data-tab="ev">直接订阅</button>
+              <button class="tab-btn" role="tab" id="tab-beh" aria-controls="panel-beh" aria-selected="false" data-tab="beh" tabindex="-1">继承 Behaviour</button>
+              <button class="tab-btn" role="tab" id="tab-bind" aria-controls="panel-bind" aria-selected="false" data-tab="bind" tabindex="-1">组合 Binding</button>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-ev" aria-labelledby="tab-ev">
+              <p><code class="inline-code">RhythmSource</code> 是进程级代理，订阅一次即可跨歌接收事件。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">Rhythm events</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code><span class="tok-t">IRhythmEventSource</span> rhythm = processor.RhythmSource;
+
+rhythm.Frame += (_, e) =&gt;
+{
+    <span class="tok-t">VisualTransform</span> t = e.Transform;
+    <span class="tok-c">// e.Time / e.DeltaTime / e.Progress / e.IsFirstFrame / e.IsSeek</span>
+};
+
+rhythm.AxisChanged += (_, e) =&gt;
+{
+    <span class="tok-c">// e.Axis / e.PreviousValue / e.Value / e.Delta / e.Transform</span>
+};
+
+rhythm.Impulse += (_, e) =&gt;
+{
+    <span class="tok-c">// e.Axis / e.Strength（0~1）/ e.Value / e.Time / e.Transform</span>
+};
+
+rhythm.Seeked += (_, e) =&gt; { <span class="tok-c">/* e.FromSeconds → e.ToSeconds */</span> };
+rhythm.Completed += (_, _) =&gt; { <span class="tok-c">/* 播放到结尾 */</span> };</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-beh" aria-labelledby="tab-beh" hidden>
+              <p>适合「对象自己会律动」：把逻辑写在类内部，无参构造自动接入进程级代理。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">RhythmBehaviour</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code><span class="tok-k">public</span> <span class="tok-k">sealed</span> <span class="tok-k">class</span> <span class="tok-t">AlbumCover</span> : <span class="tok-t">RhythmBehaviour</span>
+{
+    <span class="tok-k">public</span> <span class="tok-t">AlbumCover</span>() { }   <span class="tok-c">// 自动接入进程级代理，换歌不用重建</span>
+
+    <span class="tok-k">protected</span> <span class="tok-k">override</span> <span class="tok-k">void</span> <span class="tok-n">OnScaleChanged</span>(<span class="tok-k">double</span> scale)
+        =&gt; CoverScale = scale;
+
+    <span class="tok-k">protected</span> <span class="tok-k">override</span> <span class="tok-k">void</span> <span class="tok-n">OnRotationChanged</span>(<span class="tok-k">double</span> degrees)
+        =&gt; CoverAngle = degrees;
+
+    <span class="tok-k">protected</span> <span class="tok-k">override</span> <span class="tok-k">void</span> <span class="tok-n">OnImpulse</span>(<span class="tok-k">in</span> <span class="tok-t">RhythmImpulseEventArgs</span> e)
+        =&gt; Glow = Math.<span class="tok-n">Max</span>(Glow, e.Strength);
+}</code></pre>
+              </div>
+              <p class="body-text">必须 <code class="inline-code">Dispose</code>（或 <code class="inline-code">using</code>），否则事件源会一直持有对象。</p>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-bind" aria-labelledby="tab-bind" hidden>
+              <p>不继承、不实现接口，把单根轴直接绑到属性上；一个会话可挂任意多个绑定。</p>
+              <div class="code-shell">
+                <div class="code-bar"><span class="code-title">RhythmBinding</span><button class="copy-btn" type="button">复制</button></div>
+                <pre><code><span class="tok-k">using</span> <span class="tok-t">RhythmBinding</span> scale = processor.RhythmSource.<span class="tok-n">Bind</span>(
+    <span class="tok-t">RhythmAxis</span>.Scale,
+    value =&gt; cover.Scale = value);
+
+<span class="tok-k">using</span> <span class="tok-t">RhythmBinding</span> offset = processor.RhythmSource.<span class="tok-n">Bind</span>(
+    <span class="tok-t">RhythmAxis</span>.OffsetX,
+    value =&gt; cover.OffsetX = value * viewportWidth,
+    value =&gt; value);   <span class="tok-c">// transform 可选：先换算再交给 apply</span></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="sub-title">独立使用 RhythmSession（不接播放器）</h3>
+          <p class="body-text">
+            有自己的时钟时（离线导出、多轨预览、其它游戏引擎），可以直接建会话并每帧传入时间。
+            <code class="inline-code">Create</code> 要求频带数 ≥ 3，内部会按三套包络重新提取特征，复用同一份频谱。
+          </p>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">Standalone session</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-t">RhythmSession</span> session = <span class="tok-t">RhythmSession</span>.<span class="tok-n">Create</span>(
+    motionBundle,
+    mapping: <span class="tok-k">null</span>,                    <span class="tok-c">// null → 按频带数自动选</span>
+    eventOptions: <span class="tok-k">new</span> <span class="tok-t">RhythmEventOptions</span>());
+
+session.Frame += (_, e) =&gt; <span class="tok-n">Apply</span>(e.Transform);
+session.Completed += (_, _) =&gt; <span class="tok-n">Loop</span>();
+
+<span class="tok-k">void</span> <span class="tok-n">Tick</span>(<span class="tok-k">double</span> seconds)
+{
+    session.<span class="tok-n">Update</span>(seconds);   <span class="tok-c">// 返回这一帧的 VisualTransform</span>
+}</code></pre>
+          </div>
+
+          <h3 class="sub-title">自定义播放后端</h3>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">IAudioPlayback</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-k">public</span> <span class="tok-k">interface</span> <span class="tok-t">IAudioPlayback</span> : <span class="tok-t">IDisposable</span>
+{
+    <span class="tok-k">bool</span> IsOpen { <span class="tok-k">get</span>; }
+    <span class="tok-k">bool</span> IsPlaying { <span class="tok-k">get</span>; }
+    <span class="tok-t">TimeSpan</span> Position { <span class="tok-k">get</span>; }
+
+    <span class="tok-k">void</span> <span class="tok-n">Open</span>(<span class="tok-k">string</span> filePath);
+    <span class="tok-k">void</span> <span class="tok-n">Play</span>();
+    <span class="tok-k">void</span> <span class="tok-n">Pause</span>();
+    <span class="tok-k">void</span> <span class="tok-n">Stop</span>();
+    <span class="tok-k">void</span> <span class="tok-n">Seek</span>(<span class="tok-t">TimeSpan</span> position);
+    <span class="tok-k">void</span> <span class="tok-n">Close</span>();
+}
+
+<span class="tok-c">// 注入：所有权交给 Core，不要再自行释放</span>
+<span class="tok-k">var</span> processor = <span class="tok-k">new</span> <span class="tok-t">AudioProcessor</span>(myPlayback);</code></pre>
+          </div>
+          <div class="callout mint">
+            <span class="ico" aria-hidden="true">→</span>
+            <div>
+              <strong>默认后端是 Windows MCI。</strong> 支持 wav / mp3 等系统编解码器认识的格式，位置精度约几十毫秒。
+              需要音量、跨平台或严格音画同步时，注入自己的实现。OGG 等格式请先转 WAV。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 06 MAPPING ================= -->
+      <section class="section" id="mapping" aria-labelledby="mapping-title">
+        <div class="section-head">
+          <div class="section-index">06</div>
+          <div>
+            <h2 class="section-title" id="mapping-title">三轴映射：从频带到画面运动</h2>
+            <p class="section-lead">
+              缩放、位移、旋转各取一条频带，经过软死区、方向化、幅度缩放与夹取，合成每帧的
+              <code class="inline-code">VisualTransform</code>。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <div class="pipeline" aria-label="轴映射链路">
+            <div class="stage"><span class="num">01</span><span class="name">频带值</span><span class="api">0~1</span></div>
+            <div class="stage"><span class="num">02</span><span class="name">软死区</span><span class="api">smoothstep</span></div>
+            <div class="stage"><span class="num">03</span><span class="name">方向化</span><span class="api">Unipolar / Derivative</span></div>
+            <div class="stage"><span class="num">04</span><span class="name">幅度缩放</span><span class="api">× Amplitude</span></div>
+            <div class="stage"><span class="num">05</span><span class="name">叠加静息</span><span class="api">+ Neutral</span></div>
+            <div class="stage accent"><span class="num">06</span><span class="name">夹取</span><span class="api">[Min, Max]</span></div>
+          </div>
+
+          <h3 class="sub-title">轴预设的实际数值</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>轴</th><th>BandIndex</th><th>Mode</th><th>Amplitude</th><th>Neutral</th><th>DeadZone</th><th>Min</th><th>Max</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ForScale</code></td><td class="num-col">0</td><td>Unipolar</td><td class="num-col">0.20</td><td class="num-col">1.0</td><td class="num-col">0.05</td><td class="num-col">1.0</td><td class="num-col">1.35</td></tr>
+                <tr><td><code>ForOffsetX</code></td><td class="num-col">1</td><td>Derivative</td><td class="num-col">0.035</td><td class="num-col">0</td><td class="num-col">0.05</td><td class="num-col">−0.10</td><td class="num-col">0.10</td></tr>
+                <tr><td><code>ForOffsetY</code></td><td class="num-col">2</td><td>Derivative</td><td class="num-col">0.025</td><td class="num-col">0</td><td class="num-col">0.05</td><td class="num-col">−0.07</td><td class="num-col">0.07</td></tr>
+                <tr><td><code>ForRotation</code></td><td class="num-col">2</td><td>Unipolar</td><td class="num-col">8°</td><td class="num-col">0</td><td class="num-col">0.08</td><td class="num-col">−10</td><td class="num-col">10</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            <code class="inline-code">ForOffsetY</code> 默认 <code class="inline-code">Enabled = false</code>：上下摆动比左右更容易晕。
+            <code class="inline-code">AxisMapping.Disabled(neutral: 1f)</code> 用于关闭某轴；缩放的关闭值必须给 1，否则画面会缩到原尺寸以下。
+          </p>
+
+          <h3 class="sub-title">每帧取变换</h3>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">TransformMapper</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-t">TransformMapper</span> mapper = processor.<span class="tok-n">CreateTransformMapper</span>(
+    bundle.Features,
+    <span class="tok-t">TransformMappingOptions</span>.<span class="tok-n">ForBandCount</span>(bundle.Features.BandCount));
+
+<span class="tok-c">// 渲染循环外层创建一次，不要每帧 new</span>
+<span class="tok-k">void</span> <span class="tok-n">OnRendering</span>(<span class="tok-k">double</span> seconds)
+{
+    <span class="tok-t">VisualTransform</span> t = mapper.<span class="tok-n">Map</span>(seconds);
+
+    <span class="tok-c">// t.Scale          缩放倍率，1.0 为原尺寸</span>
+    <span class="tok-c">// t.OffsetX        视口宽度比例</span>
+    <span class="tok-c">// t.OffsetY        视口高度比例</span>
+    <span class="tok-c">// t.RotationDegrees 角度，正值顺时针</span>
+}</code></pre>
+          </div>
+
+          <div class="callout">
+            <span class="ico" aria-hidden="true">!</span>
+            <div>
+              <strong>不要拿画柱的十六带轨道直接驱动三轴。</strong>
+              默认索引 0/1/2 在十六带下全是低频（60~150 Hz），三个轴会一起抽搐。
+              这不会报错。两种正解：律动单独做一次三带分析；或使用
+              <code>TransformMappingOptions.ForBandCount(16)</code>，它会选 0 / 5 / 10 这样的分散索引。
+            </div>
+          </div>
+
+          <h3 class="sub-title">白名单轴参数快捷配置</h3>
+          <p class="body-text">
+            只允许快捷修改 <code class="inline-code">AxisMapping</code> 的五个字段：Amplitude、Neutral、DeadZone、Min、Max。
+            BandIndex、Mode、DerivativeWindowSeconds、ReferenceRate 等仍用 <code class="inline-code">with</code> 显式构造。
+          </p>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">Axis configuration</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-k">using</span> WallPaperAudioProcessing.Core;
+<span class="tok-k">using</span> WallPaperAudioProcessing.Model.Options;
+<span class="tok-k">using</span> WallPaperAudioProcessing.Rhythm;
+
+<span class="tok-t">TransformMappingOptions</span> mapping = <span class="tok-t">TransformMappingOptions</span>.<span class="tok-n">ForBandCount</span>(3);
+
+mapping = <span class="tok-t">AudioProcessCore</span>.<span class="tok-n">ConfigureAxis</span>(
+    mapping,
+    <span class="tok-t">RhythmAxis</span>.Scale,
+    amplitude: 0.28f,
+    deadZone: 0.03f,
+    max: 1.45f);
+
+mapping = <span class="tok-t">AudioProcessCore</span>.<span class="tok-n">SetAxisRange</span>(
+    mapping, <span class="tok-t">RhythmAxis</span>.OffsetX, -0.08f, 0.08f);
+
+<span class="tok-c">// 新参数不会自动应用到正在播放的会话，需要重新 Open</span>
+processor.<span class="tok-n">Open</span>(path, mappingOptions: mapping);</code></pre>
+          </div>
+          <p class="body-text">
+            校验规则：Amplitude 非负有限；Neutral 有限；DeadZone 在 <code class="inline-code">[0, 1)</code>；
+            Min / Max 允许 ±∞、不能是 NaN，且 <code class="inline-code">Max ≥ Min</code>。
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= 07 LIFECYCLE ================= -->
+      <section class="section" id="lifecycle" aria-labelledby="life-title">
+        <div class="section-head">
+          <div class="section-index">07</div>
+          <div>
+            <h2 class="section-title" id="life-title">生命周期与线程：一个进程，一个引擎</h2>
+            <p class="section-lead">
+              <code class="inline-code">AudioProcessor</code> 的每个实例都共享同一个
+              <code class="inline-code">AudioProcessCore.Instance</code>。它不是控件级对象，而是宿主级单例。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+
+          <div class="subhead">共享引擎</div>
+          <ul class="body-text" style="padding-left: 1.2em; margin: 0 0 1em;">
+            <li>多个线程可以各建一个实例做分析，但 <code class="inline-code">Dispose</code> 会关停整个引擎，之后所有实例都失效。</li>
+            <li>实际项目里只创建一次，只在宿主退出时 <code class="inline-code">Dispose</code>。</li>
+            <li>不要每个控件 <code class="inline-code">new</code> 一个。</li>
+            <li><code class="inline-code">AudioProcessCore</code> 本身是 public 的，但业务代码仍应通过 <code class="inline-code">AudioProcessor</code> 进入；例外是静态轴配置函数。</li>
+          </ul>
+
+          <div class="subhead">线程约定</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>操作</th><th>线程</th></tr></thead>
+              <tbody>
+                <tr><td><code>Analyze</code> / <code>Load</code> / <code>Inspect</code> / <code>CreateBundle</code> / <code>ExtractFeatures</code></td><td>可并发；适合 <code>Task.Run</code></td></tr>
+                <tr><td><code>PrintInfo</code> / <code>PrintBundleInfo</code> 等</td><td>非线程安全（写同一个 <code>TextWriter</code>）</td></tr>
+                <tr><td><code>Open</code> / <code>Play</code> / <code>Pause</code> / <code>Stop</code> / <code>Seek</code></td><td>建议 UI 线程；内部有串行化</td></tr>
+                <tr><td><code>Update</code></td><td>只由一个渲染线程调用</td></tr>
+                <tr><td>律动事件</td><td>在调用 <code>Update</code> 的线程上同步触发</td></tr>
+                <tr><td>自定义 <code>IAudioPlayback</code></td><td>遵守该后端的线程要求（如 WPF <code>MediaPlayer</code> 必须 UI 线程）</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            在律动事件处理器里调用 <code class="inline-code">Seek</code> / <code class="inline-code">Play</code> / <code class="inline-code">Stop</code> 是安全的：
+            嵌套的会话推进会跳过，新位置从下一帧生效。不要在事件处理器里阻塞等待另一个线程再调用本类。
+          </p>
+
+          <div class="subhead">释放顺序</div>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">Dispose</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-c">// 先退订自己挂的事件，再 Dispose 门面</span>
+processor.RhythmSource.Frame -= <span class="tok-n">OnFrame</span>;
+processor.PlaybackEnded -= <span class="tok-n">OnPlaybackEnded</span>;
+processor.<span class="tok-n">Dispose</span>();</code></pre>
+          </div>
+          <p class="body-text">
+            <code class="inline-code">Dispose</code> 会停止并释放播放后端、清空当前会话、把律动代理目标置空。重复调用无害。
+          </p>
+
+          <h3 class="sub-title">WPF 渲染循环骨架</h3>
+          <div class="code-shell">
+            <div class="code-bar"><span class="code-title">PlayerViewModel.cs</span><button class="copy-btn" type="button">复制</button></div>
+            <pre><code><span class="tok-k">public</span> <span class="tok-k">sealed</span> <span class="tok-k">partial</span> <span class="tok-k">class</span> <span class="tok-t">PlayerViewModel</span> : <span class="tok-t">ObservableObject</span>, <span class="tok-t">IDisposable</span>
+{
+    <span class="tok-k">private</span> <span class="tok-k">readonly</span> <span class="tok-t">AudioProcessor</span> _processor = <span class="tok-k">new</span>();
+    <span class="tok-k">private</span> <span class="tok-k">readonly</span> <span class="tok-t">DispatcherTimer</span> _timer;
+
+    <span class="tok-k">public</span> <span class="tok-t">VisualTransform</span> Transform { <span class="tok-k">get</span>; <span class="tok-k">private</span> <span class="tok-k">set</span>; } = <span class="tok-t">VisualTransform</span>.Identity;
+
+    <span class="tok-k">public</span> <span class="tok-t">PlayerViewModel</span>()
+    {
+        <span class="tok-c">// 一次订阅，换歌不失效</span>
+        _processor.RhythmSource.Frame += (_, e) =&gt; Transform = e.Transform;
+
+        _timer = <span class="tok-k">new</span> <span class="tok-t">DispatcherTimer</span>(<span class="tok-t">DispatcherPriority</span>.Render)
+        {
+            Interval = <span class="tok-t">TimeSpan</span>.<span class="tok-n">FromMilliseconds</span>(16),
+        };
+        _timer.Tick += (_, _) =&gt; _processor.<span class="tok-n">Update</span>();
+        _timer.<span class="tok-n">Start</span>();
+    }
+
+    <span class="tok-k">public</span> <span class="tok-k">void</span> <span class="tok-n">Dispose</span>()
+    {
+        _timer.<span class="tok-n">Stop</span>();
+        _timer.Tick -= <span class="tok-k">null</span>;   <span class="tok-c">// 实际项目里保存具名处理器再退订</span>
+        _processor.<span class="tok-n">Dispose</span>();
+    }
+}</code></pre>
+          </div>
+          <p class="body-text">
+            16 ms 的 <code class="inline-code">DispatcherTimer</code> 只是心跳；真正的播放位置由 Core 向后端查询，不靠计时器推算。
+            柱状图用 <code class="inline-code">bundle.Bars.GetInterpolatedFrame(seconds, buffer)</code> 每帧复用缓冲；
+            律动盘直接用 <code class="inline-code">e.Transform</code>，不要再自己维护时钟或映射器。
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= 08 API ================= -->
+      <section class="section" id="api" aria-labelledby="api-title">
+        <div class="section-head">
+          <div class="section-index">08</div>
+          <div>
+            <h2 class="section-title" id="api-title">API 速查</h2>
+            <p class="section-lead">
+              按命名空间组织的公开类型速查。输入关键字可过滤类型名、成员与说明。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="api-tools">
+            <label for="apiSearch" class="mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase;">Filter</label>
+            <input class="api-search" id="apiSearch" type="search" placeholder="搜索 AudioProcessor、RhythmSession、TransformMappingOptions…" autocomplete="off" />
+            <span class="api-count" id="apiCount" aria-live="polite"></span>
+          </div>
+
+          <div id="apiList">
+            <div class="api-group" data-group="Engine">
+              <h3>WallPaperAudioProcessing.Engine</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioProcessor</div>
+                <div class="desc">使用者门面。收敛分析、播放、律动会话与共享引擎生命周期。分析：Analyze / Load / Inspect / AnalyzeSpectrum / ExtractFeatures / CreateBundle / CreateTransformMapper；播放：Open / OpenAsync / Play / Pause / Stop / Seek / Update / Close；律动：RhythmSource。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioConsoleReporter</div>
+                <div class="desc">控制台输出格式化：PrintInfo / PrintSpectrumInfo / PrintFeatureInfo / PrintBundleInfo / PrintTransformInfo。非线程安全。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Core">
+              <h3>WallPaperAudioProcessing.Core</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioProcessCore</div>
+                <div class="desc">进程级共享引擎。一般通过 AudioProcessor 使用；静态轴配置函数可直接调用：ConfigureAxis / SetAxisAmplitude / SetAxisNeutral / SetAxisDeadZone / SetAxisRange / GetAxis / SetAxis / CreateMapping。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>TransformMapper</div>
+                <div class="desc">三轴映射器（Core.Dsp）。Map(seconds) / MapFrame(frameIndex) 返回 VisualTransform；无跨帧状态，可并发调用。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Model">
+              <h3>WallPaperAudioProcessing.Model</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioAnalysisBundle</div>
+                <div class="desc">完整数据包：Clip / Mono / Info / Spectrum / Features / Bars / 三个 Options。方法：WithEnvelope、CreateTransformMapper、Summary。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioBarData</div>
+                <div class="desc">柱状图绑定视图：BandCount / FrameCount / FrameRate / Labels / Summaries / GetInterpolatedFrame / GetFrame / GetFrameCopy / GetBandSeries / GetFrameTime / GetFrameIndexAt。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Analysis">
+              <h3>WallPaperAudioProcessing.Model.Analysis</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioClip</div>
+                <div class="desc">解码后的交错样本容器。SourcePath / SampleRate / ChannelCount / InterleavedSamples / SampleFrames / Duration / IsMono / IsStereo / GetChannel / ToMono / MixToMono。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>AudioFileInfo</div>
+                <div class="desc">文件与信号静态描述。FilePath / FileName / FileSizeBytes / SourceFormat / SampleRate / ChannelCount / SampleFrames / Duration / Peak / Rms / ChannelPeaks / PeakDbfs / RmsDbfs / CrestFactorDb / IsSilent / ToDbfs。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>WindowType</div>
+                <div class="desc">窗函数：Rectangular / Hann / Hamming / Blackman。默认 Hann。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>OverlapRatio</div>
+                <div class="desc">重叠率：None / Quarter / Half / ThreeQuarters。默认 Half。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>FftWindowSize</div>
+                <div class="desc">2 的幂窗长：128 / 256 / 512 / 1024 / 2048 / 4096 / 8192。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>BandPreset</div>
+                <div class="desc">频带预设：ThreeBand / SixBand / EightBand / SixteenBand。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Options">
+              <h3>WallPaperAudioProcessing.Model.Options</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>SpectrumAnalysisOptions</div>
+                <div class="desc">频谱参数。WindowSize / WindowSizePreset / HopSize / Overlap / FftSize / BandEdgesHertz / Bands / WindowFunction / ApplyWindow / DownmixToMono；ForWindow 工厂与 Validate。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>EnvelopeOptions</div>
+                <div class="desc">包络平滑参数。AttackTimeConstantMs / ReleaseTimeConstantMs / Asymmetric / InitializeFromFirstSample；预设 ForScale / ForOffset / ForRotation。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>NormalizationOptions</div>
+                <div class="desc">归一化参数。Enabled / Percentile / Floor / Ceiling / SilenceGate；Disabled 表示不归一化。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>TransformMappingOptions</div>
+                <div class="desc">四组轴映射。Scale / OffsetX / OffsetY / Rotation；ForBandCount / ScaleOnly / None；Validate。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>AxisMapping</div>
+                <div class="desc">单轴规则。Enabled / BandIndex / Mode / Amplitude / Neutral / DeadZone / DerivativeWindowSeconds / ReferenceRate / Min / Max；预设 ForScale / ForOffsetX / ForOffsetY / ForRotation / Disabled。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>AxisMode</div>
+                <div class="desc">Unipolar（只有大小） / Derivative（有正负方向）。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Track">
+              <h3>WallPaperAudioProcessing.Model.Track</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>SpectrumTrack</div>
+                <div class="desc">频谱结果。FrameCount / FrameRate / FrequencyResolution / BinFrequencySpacing / Bands；GetMagnitudes / GetBandLevels / GetFrameCenterTime / GetFrameStartTime / GetBinFrequency。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>FeatureTrack</div>
+                <div class="desc">特征轨道。FrameCount / BandCount / FrameRate / Duration / NormalizationPivots；GetValues / GetEnvelopes / GetLevels / SampleValues / SampleBandValue / CopyBandSeries / GetFrameCenterTime。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Rhythm">
+              <h3>WallPaperAudioProcessing.Rhythm</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">interface</span>IRhythmEventSource</div>
+                <div class="desc">事件契约：Frame / AxisChanged / Impulse / Seeked / Completed。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>RhythmSession</div>
+                <div class="desc">一段音频的律动会话。Create / Update(seconds) / Reset；Duration / Position / Progress / Current / IsCompleted / Mapping / Options。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>RhythmBehaviour</div>
+                <div class="desc">继承式消费基类。钩子：OnFrame / OnAxisChanged / OnScaleChanged / OnOffsetChanged / OnRotationChanged / OnImpulse / OnSeek / OnCompleted。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>RhythmBinding</div>
+                <div class="desc">组合式单轴绑定。Bind(source, axis, apply, transform?)；Dispose 后不再回调。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>RhythmAxis</div>
+                <div class="desc">Scale / OffsetX / OffsetY / Rotation。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>RhythmEventOptions</div>
+                <div class="desc">事件判定参数：ChangeEpsilon / ImpulseThreshold / ImpulseCooldownSeconds / SeekThresholdSeconds / CompletionEpsilonSeconds / SkipDuplicateFrames。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>RhythmFrameEventArgs</div>
+                <div class="desc">Frame 事件参数：Time / DeltaTime / Progress / Transform / IsFirstFrame / IsSeek。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>RhythmAxisChangedEventArgs</div>
+                <div class="desc">AxisChanged 事件参数：Axis / PreviousValue / Value / Delta / Transform。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>RhythmImpulseEventArgs</div>
+                <div class="desc">Impulse 事件参数：Axis / Strength / Value / Time / Transform。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>RhythmSeekEventArgs</div>
+                <div class="desc">Seeked 事件参数：FromSeconds / ToSeconds。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Playback">
+              <h3>WallPaperAudioProcessing.Playback</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">interface</span>IAudioPlayback</div>
+                <div class="desc">播放后端契约。IsOpen / IsPlaying / Position / Open / Play / Pause / Stop / Seek / Close / Dispose。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">enum</span>AudioPlaybackState</div>
+                <div class="desc">Stopped / Playing / Paused。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>PlaybackPositionEventArgs</div>
+                <div class="desc">位置快照：PositionSeconds / DurationSeconds / Progress。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>PlaybackStateChangedEventArgs</div>
+                <div class="desc">状态迁移：PreviousState / State / PositionSeconds。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="Records">
+              <h3>WallPaperAudioProcessing.Model.Records</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">record</span>AudioAnalysis</div>
+                <div class="desc">一次分析的 (Clip, Info) 组合。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>VisualTransform</div>
+                <div class="desc">一帧变换。Scale / OffsetX / OffsetY / RotationDegrees；Identity / IsIdentity / ToAffineMatrix / GetAxis。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>BarSummary</div>
+                <div class="desc">单根柱子统计：Label / LowHertz / HighHertz / Max / Mean / P95 / BinCount / IsUnstable / Description。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">struct</span>FrequencyBand</div>
+                <div class="desc">频带定义：Name / LowHertz / HighHertz / StartBin / EndBin / BinCount / CoveredLowHertz / CoveredHighHertz / CoverageDescription。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>SourceFormatInfo</div>
+                <div class="desc">源格式：Container / Encoding / BitsPerSample? / BitrateKbps?。</div>
+              </div>
+            </div>
+
+            <div class="api-group" data-group="ErrorUtils">
+              <h3>Model.Error / Utils</h3>
+              <div class="api-item">
+                <div class="sig"><span class="kind">exception</span>AudioLoadException</div>
+                <div class="desc">文件读不了（不存在、格式不支持、被占用、损坏）。FilePath 保留原始路径。</div>
+              </div>
+              <div class="api-item">
+                <div class="sig"><span class="kind">class</span>BandPresets</div>
+                <div class="desc">频带边界查表：GetEdges / GetBandCount / MakeLogarithmicEdges。</div>
+              </div>
+            </div>
+          </div>
+          <p class="api-empty" id="apiEmpty">没有匹配的类型或成员。试试 <code>Processor</code>、<code>Band</code> 或 <code>Rhythm</code>。</p>
+        </div>
+      </section>
+
+      <!-- ================= 09 FAQ ================= -->
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <div class="section-index">09</div>
+          <div>
+            <h2 class="section-title" id="faq-title">常见问题与排查顺序</h2>
+            <p class="section-lead">
+              绝大多数问题出在「没有 Update」「没有 Open」「参数选错」，而不是算法本身。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+          <ol class="pitfalls">
+            <li><strong>调用了 Play，但画面完全不动。</strong> 按顺序检查：是否每帧调用了 <code class="inline-code">processor.Update()</code>；是否 <code class="inline-code">Open</code> 过音频；是否订阅的是 <code class="inline-code">processor.RhythmSource</code>，而不是某个已失效的旧会话。</li>
+            <li><strong>三个轴一起抽搐。</strong> 大概率是拿十六带特征轨道配了默认索引 0/1/2。改用 <code class="inline-code">TransformMappingOptions.ForBandCount(16)</code>，或律动单独做三带分析。</li>
+            <li><strong>暂停后画面还在动 / 暂停后事件停了。</strong> 暂停时 <code class="inline-code">Update</code> 仍会发 <code class="inline-code">PositionChanged</code>，但 <code class="inline-code">SkipDuplicateFrames</code> 会跳过重复 <code class="inline-code">Frame</code>。停定时器是宿主选择，不是库的要求。</li>
+            <li><strong>播放结束后位置跳回 0。</strong> 不要自己查后端；用 <code class="inline-code">processor.PositionSeconds</code> 或 <code class="inline-code">PlaybackEnded</code>。Core 在自然结束时会统一把位置记为时长。</li>
+            <li><strong>OGG / 某些格式打不开。</strong> 默认 MCI 依赖系统编解码器；OGG 建议先转 WAV。失败时 <code class="inline-code">AudioLoadException</code> 会给出路径。</li>
+            <li><strong>自定义 MediaPlayer 后端没有声音。</strong> WPF <code class="inline-code">MediaPlayer.Open</code> 是异步的：先记下播放意图，在 <code class="inline-code">MediaOpened</code> 里真正 <code class="inline-code">Play</code>；打开前的 <code class="inline-code">Seek</code> 要记成待定位置。</li>
+            <li><strong>换歌后旧对象收不到事件。</strong> 直接订阅 <code class="inline-code">RhythmSession</code> 时，换歌后必须重新订阅；用 <code class="inline-code">processor.RhythmSource</code> 或 <code class="inline-code">RhythmBehaviour</code> 的无参构造即可避免。</li>
+            <li><strong>Dispose 之后别的窗口也不能用了。</strong> 这是共享引擎的设计：<code class="inline-code">AudioProcessor.Dispose</code> 关停的是整个进程的引擎。只在宿主退出时释放一次。</li>
+            <li><strong>播放位置有点「跳」。</strong> 默认 MCI 位置精度约几十毫秒，视觉跟随够用；需要更高精度时注入自己的 <code class="inline-code">IAudioPlayback</code>。</li>
+            <li><strong>ArgumentException：BandIndex 越界。</strong> 换频带预设后索引含义变了：三带下 0/1/2 是低/中/高，十六带下 0/1/2 全是低频。改映射时一起改 BandIndex，或改用 <code class="inline-code">ForBandCount</code>。</li>
+          </ol>
+
+          <div class="callout mint">
+            <span class="ico" aria-hidden="true">→</span>
+            <div>
+              <strong>调参只看一份输出。</strong> 映射调 <code>PrintTransformInfo</code>，归一化调 <code>PrintFeatureInfo</code>，
+              频谱调 <code>PrintSpectrumInfo</code>，整体调 <code>PrintBundleInfo</code>。这四份输出比盯画面猜参数快得多。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 10 DOCS ================= -->
+      <section class="section" id="docs" aria-labelledby="docs-title">
+        <div class="section-head">
+          <div class="section-index">10</div>
+          <div>
+            <h2 class="section-title" id="docs-title">相关文档</h2>
+            <p class="section-lead">
+              本页是可视化总览；深入某个主题时，回到对应的 Markdown 文档。
+            </p>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>文档</th><th>回答什么问题</th><th>什么时候看</th></tr></thead>
+              <tbody>
+                <tr><td><a href="UsageGuide.md">UsageGuide.md</a></td><td>这个场景的代码怎么写</td><td>动手写功能时先看</td></tr>
+                <tr><td><a href="FramingAndWindows.md">FramingAndWindows.md</a></td><td>窗长、帧移、频带怎么选</td><td>开始写代码前看一遍</td></tr>
+                <tr><td><a href="OptionsAndEnums.md">OptionsAndEnums.md</a></td><td>参数枚举速查</td><td>写调用代码时对照</td></tr>
+                <tr><td><a href="SmoothingAndNormalization.md">SmoothingAndNormalization.md</a></td><td>平滑与归一化怎么调</td><td>想让观感好看起来时</td></tr>
+                <tr><td><a href="TransformMapping.md">TransformMapping.md</a></td><td>三轴映射的算法背景</td><td>要驱动画面运动时</td></tr>
+                <tr><td><a href="WpfIntegration.md">WpfIntegration.md</a></td><td>怎么接到 WPF 上画出来</td><td>要画界面时</td></tr>
+                <tr><td><a href="Glossary.md">Glossary.md</a></td><td>这个词是什么意思</td><td>看到陌生术语时查</td></tr>
+                <tr><td><a href="Metrics.md">Metrics.md</a></td><td>这个指标怎么算</td><td>要动手实现某个特征时看</td></tr>
+                <tr><td><a href="README.md">README.md</a></td><td>文档索引与阅读顺序</td><td>第一次进入 Docs 时看</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-grid">
+          <div>
+            <h3>WallPaperAudioProcessing</h3>
+            <p>通用音频分析类库。离线解码与 DSP，运行时按时间采样，输出可直接消费的视觉信号。</p>
+          </div>
+          <div>
+            <h3>入口</h3>
+            <ul class="doc-links">
+              <li><a href="#quickstart">五分钟上手</a></li>
+              <li><a href="#api">API 速查</a></li>
+              <li><a href="#faq">常见问题</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>深入</h3>
+            <ul class="doc-links">
+              <li><a href="UsageGuide.md">使用说明书</a><code>UsageGuide</code></li>
+              <li><a href="TransformMapping.md">三轴映射</a><code>TransformMapping</code></li>
+              <li><a href="WpfIntegration.md">WPF 集成</a><code>WpfIntegration</code></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-meta">
+          <span>WallPaperAudioProcessing · net10.0 · C# 14</span>
+          <span>Docs / index.html · self-contained</span>
+        </div>
+      </footer>
+
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------- mobile nav ---------------- */
+  var menuBtn = document.getElementById("menuBtn");
+  var topnav = document.getElementById("topnav");
+
+  if (menuBtn && topnav) {
+    menuBtn.addEventListener("click", function () {
+      var open = topnav.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    topnav.addEventListener("click", function (e) {
+      if (e.target.closest("a")) {
+        topnav.classList.remove("open");
+        menuBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  /* ---------------- copy buttons ---------------- */
+  document.querySelectorAll(".code-shell").forEach(function (shell) {
+    var btn = shell.querySelector(".copy-btn");
+    var code = shell.querySelector("pre code");
+    if (!btn || !code) return;
+
+    btn.addEventListener("click", function () {
+      var text = code.innerText;
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = "已复制";
+        btn.classList.add("done");
+        window.setTimeout(function () {
+          btn.textContent = old;
+          btn.classList.remove("done");
+        }, 1600);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {
+          fallbackCopy(text, done);
+        });
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+  });
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (err) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------------- tabs ---------------- */
+  document.querySelectorAll("[data-tabs]").forEach(function (group) {
+    var buttons = Array.prototype.slice.call(group.querySelectorAll(".tab-btn"));
+    var panels = Array.prototype.slice.call(group.querySelectorAll(".tab-panel"));
+
+    function select(key, focus) {
+      buttons.forEach(function (b) {
+        var on = b.getAttribute("data-tab") === key;
+        b.setAttribute("aria-selected", String(on));
+        b.tabIndex = on ? 0 : -1;
+        if (on && focus) b.focus();
+      });
+      panels.forEach(function (p) {
+        p.hidden = p.id.replace("panel-", "") !== key;
+      });
+    }
+
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { select(b.getAttribute("data-tab"), false); });
+      b.addEventListener("keydown", function (e) {
+        var next = null;
+        if (e.key === "ArrowRight") next = buttons[(i + 1) % buttons.length];
+        if (e.key === "ArrowLeft") next = buttons[(i - 1 + buttons.length) % buttons.length];
+        if (e.key === "Home") next = buttons[0];
+        if (e.key === "End") next = buttons[buttons.length - 1];
+        if (next) {
+          e.preventDefault();
+          select(next.getAttribute("data-tab"), true);
+        }
+      });
+    });
+  });
+
+  /* ---------------- TOC scrollspy ---------------- */
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  var sections = tocLinks
+    .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+    .filter(Boolean);
+
+  if ("IntersectionObserver" in window && sections.length) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var id = "#" + entry.target.id;
+        tocLinks.forEach(function (a) {
+          a.classList.toggle("is-active", a.getAttribute("href") === id);
+        });
+      });
+    }, { rootMargin: "-18% 0px -68% 0px", threshold: 0 });
+
+    sections.forEach(function (s) { spy.observe(s); });
+  }
+
+  /* ---------------- API filter ---------------- */
+  var search = document.getElementById("apiSearch");
+  var apiList = document.getElementById("apiList");
+  var apiCount = document.getElementById("apiCount");
+  var apiEmpty = document.getElementById("apiEmpty");
+
+  if (search && apiList) {
+    var items = Array.prototype.slice.call(apiList.querySelectorAll(".api-item"));
+    var groups = Array.prototype.slice.call(apiList.querySelectorAll(".api-group"));
+
+    var update = function () {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+
+      items.forEach(function (item) {
+        var hit = !q || item.textContent.toLowerCase().indexOf(q) !== -1;
+        item.style.display = hit ? "" : "none";
+        if (hit) shown++;
+      });
+
+      groups.forEach(function (g) {
+        var any = Array.prototype.some.call(
+          g.querySelectorAll(".api-item"),
+          function (item) { return item.style.display !== "none"; }
+        );
+        g.style.display = any ? "" : "none";
+      });
+
+      if (apiCount) {
+        apiCount.textContent = q ? shown + " / " + items.length + " 项" : items.length + " 项";
+      }
+      if (apiEmpty) apiEmpty.classList.toggle("show", shown === 0);
+    };
+
+    search.addEventListener("input", update);
+    update();
+  }
+
+  /* ---------------- signal monitor ---------------- */
+  var canvas = document.getElementById("signal");
+  if (!canvas) return;
+
+  var ctx = canvas.getContext("2d");
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var bands = 16;
+  var bars = new Array(bands).fill(0.08);
+  var phase = 0;
+  var rafId = 0;
+  var visible = true;
+
+  function sizeCanvas() {
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.max(1, Math.round(rect.width * dpr));
+    var h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }
+
+  function target(i, t) {
+    var lo = Math.exp(-Math.pow((i - 2) / 2.4, 2)) * (0.55 + 0.45 * Math.sin(t * 2.2 + 0.4));
+    var mid = Math.exp(-Math.pow((i - 7) / 3.2, 2)) * (0.42 + 0.35 * Math.sin(t * 3.1 + 1.7));
+    var hi = Math.exp(-Math.pow((i - 13) / 2.6, 2)) * (0.32 + 0.28 * Math.sin(t * 4.6 + 3.1));
+    var pulse = Math.pow(Math.max(0, Math.sin(t * 1.7)), 8) * Math.exp(-Math.pow((i - 4) / 1.6, 2)) * 0.55;
+    var noise = (Math.sin(t * 9.1 + i * 1.7) * 0.5 + 0.5) * 0.12;
+    return Math.min(0.98, Math.max(0.03, 0.10 + lo + mid + hi + pulse + noise));
+  }
+
+  function draw(t) {
+    sizeCanvas();
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    var padX = 6 * dpr;
+    var padTop = 10 * dpr;
+    var padBottom = 12 * dpr;
+    var plotW = w - padX * 2;
+    var plotH = h - padTop - padBottom;
+
+    /* grid */
+    ctx.strokeStyle = "rgba(233,230,217,0.075)";
+    ctx.lineWidth = 1;
+    for (var gy = 0; gy <= 4; gy++) {
+      var y = padTop + (plotH / 4) * gy;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(w - padX, y);
+      ctx.stroke();
+    }
+
+    var gap = plotW / bands;
+    var barW = Math.max(2 * dpr, gap * 0.58);
+
+    for (var i = 0; i < bands; i++) {
+      var targetV = target(i, t);
+      bars[i] += (targetV - bars[i]) * (targetV > bars[i] ? 0.45 : 0.16);
+      var bh = Math.max(2 * dpr, bars[i] * plotH);
+      var x = padX + gap * i + (gap - barW) / 2;
+      var yTop = padTop + plotH - bh;
+
+      var grad = ctx.createLinearGradient(0, yTop, 0, padTop + plotH);
+      grad.addColorStop(0, "#f07a55");
+      grad.addColorStop(1, "#8f3a22");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, yTop, barW, bh);
+
+      /* cap */
+      ctx.fillStyle = "rgba(255, 224, 210, 0.85)";
+      ctx.fillRect(x, yTop, barW, Math.max(1, 1.2 * dpr));
+    }
+
+    /* playhead */
+    var px = padX + ((phase % 1) * plotW);
+    ctx.strokeStyle = "rgba(158,214,185,0.55)";
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(px, padTop);
+    ctx.lineTo(px, padTop + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(158,214,185,0.9)";
+    ctx.beginPath();
+    ctx.arc(px, padTop, 2.1 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function updateReadouts(t) {
+    var s = 1 + (Math.sin(t * 1.9) * 0.5 + 0.5) * 0.18;
+    var x = (Math.sin(t * 1.3 + 0.6) * 0.045);
+    var r = (Math.sin(t * 0.9 + 2.1) * 4.2);
+    var y = (Math.sin(t * 1.1 + 4.0) * 0.008);
+
+    var set = function (id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    set("ro-scale", s.toFixed(3));
+    set("ro-x", (x >= 0 ? "+" : "") + x.toFixed(3));
+    set("ro-y", (y >= 0 ? "+" : "") + y.toFixed(3));
+    set("ro-r", (r >= 0 ? "+" : "") + r.toFixed(2) + "°");
+  }
+
+  var start = performance.now();
+
+  function loop(now) {
+    if (!visible) return;
+    var t = (now - start) / 1000;
+    phase = (t * 0.19) % 1;
+    draw(t);
+    updateReadouts(t);
+    rafId = window.requestAnimationFrame(loop);
+  }
+
+  if (reduceMotion) {
+    draw(0.8);
+    updateReadouts(0.8);
+  } else {
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          visible = entry.isIntersecting;
+          if (visible && !rafId) {
+            rafId = window.requestAnimationFrame(loop);
+          } else if (!visible && rafId) {
+            window.cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        });
+      }, { threshold: 0 }).observe(canvas);
+    }
+
+    rafId = window.requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("resize", function () {
+    if (reduceMotion) {
+      draw(0.8);
+    } else {
+      sizeCanvas();
+    }
+  });
+})();
+</script>
+</body>
+</html>

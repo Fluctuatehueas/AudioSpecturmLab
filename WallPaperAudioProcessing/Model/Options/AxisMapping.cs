@@ -203,7 +203,7 @@ public sealed record AxisMapping
     {
         BandIndex = 0,
         Mode = AxisMode.Unipolar,
-        Amplitude = 0.20f,      // 最多放大 6%，再多会晕
+        Amplitude = 0.20f,      // 律动幅度
         Neutral = 1.0f,
         DeadZone = 0.05f,
         Min = 1.0f,             // ← 绝不小于原尺寸

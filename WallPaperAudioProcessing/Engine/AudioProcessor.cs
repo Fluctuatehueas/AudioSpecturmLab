@@ -6,6 +6,7 @@ using WallPaperAudioProcessing.Model.Error;
 using WallPaperAudioProcessing.Model.Options;
 using WallPaperAudioProcessing.Model.Records;
 using WallPaperAudioProcessing.Model.Track;
+using WallPaperAudioProcessing.Playback;
 
 namespace WallPaperAudioProcessing.Engine;
 
@@ -23,15 +24,26 @@ namespace WallPaperAudioProcessing.Engine;
 /// </para>
 ///
 /// <para>
+/// 除了离线分析，本门面还负责「当前音频」的播放与律动会话：
+/// <c>Open</c> 只构建律动包并切换 Core 的当前会话；<see cref="Play"/> /
+/// <see cref="Pause"/> / <see cref="Stop"/> / <see cref="Seek"/> 控制播放；
+/// 渲染循环每帧调用 <see cref="Update"/>，由 Core 轮询播放位置并推进律动事件。
+/// 律动消费端通过 <see cref="RhythmSource"/> 或 <c>RhythmBehaviour</c> 的无参构造接入，
+/// 换歌时不需要重新订阅。
+/// </para>
+///
+/// <para>
 /// 线程约定：
 /// 每个实例都共享同一个底层引擎单例（<see cref="AudioProcessCore.Instance"/>），
 /// 因此可以放心地在多个线程里各建一个实例，但 <see cref="Dispose"/> 会关掉整个引擎 ——
 /// 也就是说「谁先 Dispose，后面的人全部失效」。实际项目里请把它当成宿主级别的单例使用，
 /// 不要每个控件 new 一个。
 /// Analyza/Load 本身可并发调用；打印方法不是线程安全的（会往同一个 TextWriter 写）。
+/// 播放/律动这一组有状态 API 内部做了串行化，但建议只有宿主渲染线程调用
+/// <see cref="Update"/>，播放控制仍由 UI 线程发起。
 /// </para>
 /// </summary>
-public sealed class AudioProcessor : IDisposable
+public sealed partial class AudioProcessor : IDisposable
 {
     private readonly AudioProcessCore _core;
     private bool _disposed;
@@ -40,7 +52,7 @@ public sealed class AudioProcessor : IDisposable
 
 
     /// <summary>
-    /// 创建门面并立即初始化引擎。
+    /// 创建门面并立即初始化引擎，使用默认的 Windows MCI 播放后端。
     ///
     /// <para>
     /// 初始化没有失败路径（当前阶段只是置标志），所以构造函数不抛异常；
@@ -51,6 +63,24 @@ public sealed class AudioProcessor : IDisposable
     {
         _core = AudioProcessCore.Instance;
         _core.Initialize();
+    }
+
+    /// <summary>
+    /// 创建门面并注入自定义播放后端（假播放器、WASAPI、跨平台后端等）。
+    ///
+    /// <para>
+    /// 默认后端是 Windows MCI，支持 wav / mp3 这类系统编解码器认识的格式。
+    /// ⚠ 播放后端和 Core 一样是进程级共享的：后传入的实例会替换并释放旧实例，
+    /// 所有权随之转交 Core，不要再自行 Dispose。
+    /// </para>
+    /// </summary>
+    /// <param name="playback">播放后端；不能为 null。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="playback"/> 为 null。</exception>
+    public AudioProcessor(IAudioPlayback playback)
+        : this()
+    {
+        ArgumentNullException.ThrowIfNull(playback);
+        _core.SetPlayback(playback);
     }
 
     #region 输入音频文件API
